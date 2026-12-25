@@ -4,7 +4,9 @@ This is the command reference for working from a **repository checkout**. Agents
 
 ## Setup
 
-**uv (recommended; matches CI / Cursor Cloud):**
+[Optional tooling](tools/dev/optional-agent-tools.md) covers Cursor Cloud and code-review-graph. The commands below work independently of those integrations.
+
+**uv (recommended; matches CI):**
 
 ```bash
 # Install uv: https://docs.astral.sh/uv/getting-started/installation/
