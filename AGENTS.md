@@ -12,9 +12,9 @@ Deliver a Prefect-compatible orchestration prototype that improves:
 - scale/performance under high run and task volume
 - pre-run graph visibility and forecasting for analyzable flow definitions
 
-## Multi-Agent Rules
+## Branches and concurrent changes
 
-- **One worktree or workspace per agent; one branch per task.** Do not share a working directory with another active agent. Use separate clones or `git worktree` as needed; use normal Git fetch/rebase/merge to integrate work.
+- **One worktree or workspace per agent; one branch per task.** Branch from `main` unless the task specifies another base. Do not share a working directory with another active agent. Use separate clones or `git worktree` as needed; use normal Git fetch/rebase/merge to integrate work.
 - **Start every task on a fresh feature branch** (never commit directly to `main` or reuse another agent’s branch for unrelated work). Parallel agents pushing to the same branch causes **lost commits, confusing history, and merge races**—treat separate branches as mandatory isolation, not optional hygiene.
 - **Narrow, explicit scope.** Each task must name the files, modules, or layers in scope. Do not silently expand into areas owned by other in-flight tasks.
 - **Prefer sequential hand-offs** (spec → implementation → tests → documentation) over many agents editing the same files concurrently.
@@ -35,23 +35,19 @@ Every task description should include: **goal**, **ownership area** (paths or mo
 
 Summarize work in the **branch description, commit messages, or PR body**: impacted modules/packages, user-visible behavior, and any migrations, config, or benchmark baseline updates.
 
-### Cloud / Cursor agents (branch naming)
+## Project map
 
-**Cursor Cloud** and similar hosted agents should follow the same **one branch per task** rule. Unless the task says otherwise, create a dedicated branch off `main` at the **start** of the run, using the project’s cloud convention when given one (for example `cursor/<short-description>-f251`). Do not pile unrelated changes onto an existing `cursor/*` branch that another session may still be using—**always** branch first to avoid cross-agent races on push, PR updates, and CI.
-
-## Project Map & Ownership
-
-| Area | What it is | Typical owner / focus |
+| Area | What it is | Scope |
 | --- | --- | --- |
-| `rust-engine/` | Deterministic orchestration kernel, FFI surface, hot paths | **Engine agent**: state machine, transitions, persistence hooks, performance-sensitive Rust |
-| `python-shim/` | Prefect-compatible runtime, API, decorators, runners | **Shim/API agent**: compatibility surface, HTTP/runtime behavior, Python↔Rust glue |
-| `static-planner/` | Static flow analysis and forecasting | **Planner agent**: graph extraction, forecasts, analyzer-only changes |
-| `benchmarks/` | Performance harnesses, `perf_matrix.py`, Prefect vs IronFlow comparisons | **Benchmarks agent**: recipes, metrics, comparison tooling (coordinate with engine/shim if semantics change) |
-| `frontend/` | Web UI (e.g. Vite/React) for runs/flows | **Frontend agent**: UI, client types, API usage—coordinate API contract changes with `python-shim` |
-| `scripts/` | Server launchers, demos, stress/seed scripts | **Integration/scripts agent**: wiring and E2E-oriented scripts |
-| `docs/` | Methodology, baselines, memory bank, perf artifacts | **Docs agent** or whoever changes behavior: keep `COMPATIBILITY.md` and benchmarks docs in sync |
-| `tools/` | Dev tooling (e.g. MCP helpers, local scripts) | **Tooling agent**: isolated from runtime semantics unless agreed |
-| `.github/` | CI workflows | **Infra/CI agent** (see Quality & Safety—often “ask first”) |
+| `rust-engine/` | Deterministic orchestration kernel, FFI surface, hot paths | state machine, transitions, persistence hooks, performance-sensitive Rust |
+| `python-shim/` | Prefect-compatible runtime, API, decorators, runners | compatibility surface, HTTP/runtime behavior, Python↔Rust glue |
+| `static-planner/` | Static flow analysis and forecasting | graph extraction, forecasts, analyzer-only changes |
+| `benchmarks/` | Performance harnesses, `perf_matrix.py`, Prefect vs IronFlow comparisons | recipes, metrics, comparison tooling (coordinate with engine/shim if semantics change) |
+| `frontend/` | Web UI (e.g. Vite/React) for runs/flows | UI, client types, API usage—coordinate API contract changes with `python-shim` |
+| `scripts/` | Server launchers, demos, stress/seed scripts | wiring and E2E-oriented scripts |
+| `docs/` | Methodology, baselines, memory bank, perf artifacts | keep `COMPATIBILITY.md` and benchmarks docs in sync |
+| `tools/` | Dev tooling (e.g. MCP helpers, local scripts) | isolated from runtime semantics unless agreed |
+| `.github/` | CI workflows | coordinate changes under Quality & Safety Requirements |
 
 **Multi-repo / larger workspace:** IronFlow is self-contained in this repository. If your workspace includes other repos (e.g. shared libraries or deployment configs), treat them as separate ownership boundaries: **land dependency or contract changes first** (shared lib → engine/shim → API → frontend), and avoid spanning repos in a single agent branch unless the task explicitly includes integration.
 
@@ -154,11 +150,10 @@ Each run stores `metadata.matrix_compare_key`, e.g. `preset:lite` when the recip
 
 - `docs/perf_methodology.md` — workload dimensions, metrics, thresholds, CI notes.
 
-## MCP and Tooling Guidance
+## Tooling
 
-- Prefer `gh` CLI for GitHub workflows (issues/PRs/releases).
-- Use browser automation MCP only when UI validation is required.
-- Keep benchmark output artifacts in `docs/` and avoid checking in noisy transient logs.
+Choose tools that fit your environment. [Optional setup notes](tools/dev/optional-agent-tools.md) cover code search and hosted editor integration. Keep personal instructions and credentials outside the repository.
+Keep benchmark reports in `docs/` and exclude transient logs.
 
 ## Decision Defaults for Future Agents
 
@@ -170,131 +165,8 @@ Each run stores `metadata.matrix_compare_key`, e.g. `preset:lite` when the recip
   - expose to Python via thin FFI/binding wrappers
   - keep Python endpoint/runtime logic lightweight and orchestration-focused
 
-## Review Process
+## Review process
 
-For significant code review and key technical decisions, all agents must use this decision protocol before finalizing recommendations:
+For substantial changes, check the diff against the acceptance criteria. Identify affected callers, compatibility risks and failure cases. Summarize supporting tests, trade-offs and any unverified assumptions in the PR. Include comparable measurements for performance claims.
 
-```
-Simulate three different experts answering the question below.
-Each expert will write down one step of their thinking and share it with the group.
-Then all experts move to the next step.
-If any expert realizes they're wrong at any point, they drop out.
-Continue until there’s consensus on the final answer.
-```
-
-Apply this method to architecture trade-offs, compatibility choices, performance-sensitive changes, and non-trivial refactors. Minor edits (typos, comments, straightforward bug fixes) can use normal review flow.
-
-
-<!-- code-review-graph MCP tools -->
-## MCP Tools: code-review-graph
-
-Upstream: [tirth8205/code-review-graph](https://github.com/tirth8205/code-review-graph).
-Repo wiring: `.cursor/mcp.json` → `tools/dev/crg_mcp_serve.py`; install/build via
-`bash scripts/setup_code_review_graph.sh` (see `tools/dev/README.md`).
-
-**IMPORTANT: When the code-review-graph MCP server is available, ALWAYS use its
-tools BEFORE Grep/Glob/Read to explore the codebase.** The graph is faster,
-cheaper (fewer tokens), and gives structural context (callers, dependents, test
-coverage) that file scanning cannot.
-
-If graph MCP tools are **missing** in this session (common when Cloud Update did
-not run the setup script, or MCP config changed mid-run), fall back to Grep/Glob
-and run `bash scripts/setup_code_review_graph.sh` so the **next** session loads MCP.
-
-### When to use graph tools FIRST
-
-- **Exploring code**: `semantic_search_nodes` or `query_graph` instead of Grep
-- **Understanding impact**: `get_impact_radius` instead of manually tracing imports
-- **Code review**: `detect_changes` + `get_review_context` instead of reading entire files
-- **Finding relationships**: `query_graph` with callers_of/callees_of/imports_of/tests_for
-- **Architecture questions**: `get_architecture_overview` + `list_communities`
-
-Fall back to Grep/Glob/Read **only** when the graph doesn't cover what you need.
-
-### Key Tools
-
-MCP tool ids in CRG 2.3.x use a `_tool` suffix. Calling the unsuffixed name
-(`detect_changes`) returns **Unknown tool** — that looks like a dead MCP setup.
-
-| MCP tool id | When to use |
-|------|----------|
-| `detect_changes_tool` | Reviewing code changes — risk-scored analysis |
-| `get_review_context_tool` | Need source snippets for review — token-efficient |
-| `get_impact_radius_tool` | Understanding blast radius of a change |
-| `get_affected_flows_tool` | Finding which execution paths are impacted |
-| `query_graph_tool` | Tracing callers, callees, imports, tests, dependencies |
-| `semantic_search_nodes_tool` | Finding functions/classes by name or keyword |
-| `get_architecture_overview_tool` | Understanding high-level codebase structure |
-| `list_graph_stats_tool` | Sanity-check graph is non-empty |
-| `refactor_tool` | Planning renames, finding dead code |
-
-Verify locally after setup (real stdio MCP calls, not just `status`):
-
-```bash
-python3 scripts/verify_code_review_graph.py
-```
-
-### Workflow
-
-1. Ensure the graph exists (`python3 -m code_review_graph status` or setup script above).
-2. Use `detect_changes_tool` for code review.
-3. Use `get_affected_flows_tool` to understand impact.
-4. Use `query_graph_tool` with `pattern="tests_for"` to check coverage.
-
-## Cursor Cloud specific instructions
-
-Cloud env resolution order (Cursor docs): **`.cursor/environment.json` in the
-repo** → personal dashboard environment → team environment.
-
-This repo commits `.cursor/environment.json` with:
-
-```json
-{ "install": "bash .cursor/cloud-install.sh" }
-```
-
-That **update/install** script (idempotent) runs on each new agent boot:
-
-1. Ensure **uv**, then `IRONFLOW_SKIP_NATIVE_BUILD=1 uv sync --frozen --group dev` (committed `uv.lock`; puts `.venv/bin` ahead on `PATH`)
-2. `npm --prefix frontend ci`
-3. `cargo build --manifest-path rust-engine/Cargo.toml`
-4. `bash scripts/setup_code_review_graph.sh` (installs CRG via pip/`requirements-agent.txt`, builds `.code-review-graph/`, verifies MCP tool calls)
-
-You do **not** need to hand-edit the Cloud dashboard Install/Update box for CRG
-once this file is on the branch the agent checks out (usually after merge to
-`main`). A personal dashboard environment created via “Set up agent” is separate
-and was how the original snapshot was made; repo `environment.json` overrides it
-when present.
-
-After setup, you should not need to reinstall anything to run tests or the app.
-Standard commands live in `CONTRIBUTING.md` (checkout, tests, lint, docs) and **Expected Validation** above. The root `README.md` is the user-facing landing page.
-
-Non-obvious caveats for this environment:
-
-- **Prefer `uv run …` or the synced `.venv`** for app/test tools (`pytest`, `ruff`, `ty`, `uvicorn`).
-  `uv sync --frozen --group dev` is the primary install path. Transitional:
-  `pip install -r requirements-ci.txt` still works. The cloud-install script tries to
-  symlink `python` → `python3` when missing. There is no conda on Cloud. CRG and
-  other agent extras may still use `pip` with `--break-system-packages` into
-  `~/.local` — invoke those as modules, e.g. `python3 -m code_review_graph status`.
-- **code-review-graph on Cloud:** use the core package only (see
-  `requirements-agent.txt`). Do **not** require `code-review-graph[embeddings]`
-  here — structural graph tools work without embeddings. Optional GPU/local
-  embeddings remain a desktop opt-in (`tools/dev/README.md`, `CRG_MCP_USE_CONDA=1`
-  + `CRG_MCP_CONDA_ENV`).
-- **Vite dev server binds to IPv6 `localhost` (`::1`) only.** Open the UI at `http://localhost:4173`,
-  **not** `http://127.0.0.1:4173` (the latter refuses the connection). The backend API is at
-  `http://127.0.0.1:8000`. API calls use `VITE_API_BASE` when set; the Vite dev server proxies `/api`
-  and `/health` to that origin (`frontend/src/api.ts`, `frontend/vite.config.ts`). Backend CORS only
-  allows the `4173` origins, so run both together.
-- **Running the stack:** start the backend with
-  `uv run python -m uvicorn python-shim.src.prefect_compat.server:app --host 127.0.0.1 --port 8000`
-  (or `python3 -m uvicorn …` when `.venv` is on `PATH`)
-  and the UI with `npm --prefix frontend run dev` (or both via `python3 scripts/ironflow_server.py start`).
-  Seed demo runs for the UI with `python3 scripts/ui_e2e_seed.py` (needs the backend up). The local
-  worker + scheduler run as daemon threads inside the API process (toggle via `IRONFLOW_ENABLE_LOCAL_WORKER`
-  / `IRONFLOW_ENABLE_SCHEDULER`).
-- **Python lint:** CI runs `uv run ruff check .` and `uv run ty check` (see root `pyproject.toml`). Prefer `uv sync --frozen --group dev` before running locally. File-LOC ratchet: `python scripts/code_metrics.py`. Contributor guide: root `CONTRIBUTING.md`.
-- **Persistence is local files** under `data/` (JSONL history + a stdlib-SQLite read model); there is no
-  external database/broker to start. `data/` is git-ignored, but `benchmarks/perf_matrix.py run` overwrites
-  tracked `docs/perf_matrix_results.json` / `docs/perf_matrix_summary.md` — revert those unless a benchmark
-  change is intended.
+Contributors can choose their editor, review tools and development method. The same project checks apply to all changes.
