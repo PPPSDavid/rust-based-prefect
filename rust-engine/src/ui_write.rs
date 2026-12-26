@@ -302,6 +302,13 @@ pub fn persist_task_transition_with_conn(
     if ev.task_run_id != Some(task_run_id) {
         return Ok(());
     }
+    // Batch callers already own a transaction. For a standalone transition,
+    // commit the task row, event, log and optional artifact as one projection.
+    let projection = if conn.is_autocommit() {
+        Some(conn.unchecked_transaction().map_err(|e| e.to_string())?)
+    } else {
+        None
+    };
     let ts = now_iso();
     conn.execute(
         "UPDATE task_runs SET state = ?, version = ?, updated_at = ? WHERE id = ?",
@@ -359,6 +366,9 @@ pub fn persist_task_transition_with_conn(
             ],
         )
         .map_err(|e| e.to_string())?;
+    }
+    if let Some(tx) = projection {
+        tx.commit().map_err(|e| e.to_string())?;
     }
     Ok(())
 }
@@ -477,6 +487,75 @@ mod tests {
         assert_eq!(
             message,
             "explode: task_failed: intentional failure\nTraceback (most recent call last):\n  boom"
+        );
+    }
+
+    #[test]
+    fn completed_task_projection_is_atomic_and_respects_outer_transactions() {
+        let conn = Connection::open_in_memory().unwrap();
+        conn.execute_batch(
+            "CREATE TABLE task_runs(id, state, version, updated_at);
+             CREATE TABLE events(event_id,run_id,task_run_id,from_state,to_state,event_type,kind,data,timestamp);
+             CREATE TABLE logs(id,flow_run_id,task_run_id,level,message,timestamp);"
+        ).unwrap();
+        let mut engine = Engine::new();
+        let flow = engine.create_flow_run("flow");
+        let task = engine.create_task_run(flow.id, "inc");
+        engine
+            .apply_task_checkpoint(task.id, RunState::Running, 2)
+            .unwrap();
+        conn.execute(
+            "INSERT INTO task_runs VALUES(?, 'RUNNING', 2, 't')",
+            [task.id.to_string()],
+        )
+        .unwrap();
+        let response = engine
+            .set_task_state(SetTaskStateRequest {
+                task_run_id: task.id,
+                to_state: RunState::Completed,
+                expected_version: Some(2),
+                transition_token: Uuid::new_v4(),
+                transition_kind: "task_completed".into(),
+            })
+            .unwrap();
+        let persist = || {
+            persist_task_transition_with_conn(
+                &conn,
+                &engine,
+                task.id,
+                "task_completed",
+                None,
+                response.status,
+            )
+        };
+        let projection = || {
+            conn.query_row(
+                "SELECT state, version, (SELECT count(*) FROM events),
+                        (SELECT count(*) FROM logs) FROM task_runs",
+                [],
+                |r| -> rusqlite::Result<(String, i64, i64, i64)> {
+                    Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))
+                },
+            )
+            .unwrap()
+        };
+        // Missing artifacts table forces the final write to fail.
+        assert!(persist().unwrap_err().contains("artifacts"));
+        assert!(conn.is_autocommit());
+        assert_eq!(projection(), ("RUNNING".into(), 2, 0, 0));
+
+        conn.execute_batch("CREATE TABLE artifacts(id,flow_run_id,task_run_id,artifact_type,key,summary,created_at); BEGIN;").unwrap();
+        persist().unwrap();
+        assert_eq!(projection(), ("COMPLETED".into(), 3, 1, 1));
+        conn.execute_batch("ROLLBACK").unwrap();
+        assert_eq!(projection(), ("RUNNING".into(), 2, 0, 0));
+        persist().unwrap();
+        assert!(conn.is_autocommit());
+        assert_eq!(projection(), ("COMPLETED".into(), 3, 1, 1));
+        assert_eq!(
+            conn.query_row("SELECT count(*) FROM artifacts", [], |r| r.get::<_, i64>(0))
+                .unwrap(),
+            1
         );
     }
 }
