@@ -36,7 +36,18 @@ The **`ironflow-prefect-compat`** package is published to **https://pypi.org** v
 3. **Upload:** **Actions** → **Publish to PyPI** → **Run workflow**. Use **`dry_run`** to build wheels and download artifacts without uploading.
 4. **Install:** `python -m pip install ironflow-prefect-compat` (see **`docs/INSTALL.md`**).
 
-The **TestPyPI** workflow (`.github/workflows/publish-testpypi.yml`) is unchanged and remains the recommended validation index before production uploads.
+**TestPyPI** defaults to a dry run. Clear `dry_run` only when uploading intentionally.
+For either index, verify the selected commit and use a matching `vX.Y.Z` when dispatching on a tag.
+
+CI and both manual workflows test the final wheel in isolation. On hosted runners,
+`python scripts/verify_wheel.py` expects one wheel in `python-shim/wheelhouse/`.
+ARM64 runs the same `scripts/smoke_wheel.py` inside each cibuildwheel test environment.
+The checks cover installed metadata, bundled native code, dependent tasks and failure propagation.
+Linux repair must succeed. Each artifact includes a SHA256 sidecar. Before upload, the job
+checks the digests and copies the verified wheels without rebuilding. When Linux builds
+share a generic wheel filename, the first artifact in lexical order wins (normally py311).
+Use the workflow commit and tool versions in the logs to investigate differences.
+Independent builds need not be byte-identical.
 
 ## Container images (server)
 

@@ -112,10 +112,10 @@ When ownership areas shift, new hotspots appear, or validation commands change, 
 
 Run before declaring completion:
 
-1. Prefer `uv sync --frozen --group dev` once (root workspace + committed `uv.lock`). Transitional fallback: `pip install -r requirements-ci.txt`.
+1. Prefer `uv sync --locked --group dev` once (root workspace + committed `uv.lock`). Transitional fallback: `pip install -r requirements-ci.txt`.
 2. `bash scripts/lint.sh` (or: `uv run ruff check .`, `uv run ruff format --check .`, `uv run ty check`, `python scripts/code_metrics.py`, `cargo fmt --manifest-path rust-engine/Cargo.toml -- --check`, `cargo clippy --manifest-path rust-engine/Cargo.toml --all-targets -- -D warnings`). Ruff/ty config is in root `pyproject.toml`. **File caps:** new production files ≤800 lines; existing files must not cross 1000 unless allowlisted in `scripts/metrics/baseline.json` (allowlisted files must not grow). Function complexity: ruff `C901` (max 20) and clippy `too_many_lines` (threshold 120). See `CONTRIBUTING.md`.
-3. `uv run pytest python-shim/tests static-planner/tests benchmarks/tests` (from repo root; `pytest.ini` adds `python-shim/src`, `static-planner/src`, and `.` to `PYTHONPATH`). `python -m pytest …` is fine once `.venv` is on `PATH`. Also `uv run pytest -m airtight` for concurrent-state invariants.
-4. `cargo test --manifest-path rust-engine/Cargo.toml`
+3. `uv run --locked python scripts/test.py` (build and load the checkout engine, then run the Python suites). Also run `uv run --locked python scripts/test.py -m airtight` for concurrency invariants. See `CONTRIBUTING.md` for interpreter isolation.
+4. `cargo test --locked --manifest-path rust-engine/Cargo.toml`
 5. After any significant change/refactor/new feature, run a deterministic perf check to guard against regressions:
    - Fast local gate: `uv run python benchmarks/perf_matrix.py run --preset lite --repetitions 1 --warmups 0 --jobs 2`
    - If a baseline exists: `uv run python benchmarks/perf_matrix.py compare --baseline <baseline.json> --candidate <candidate.json>` — only valid when both runs share the same **benchmark mode** (`metadata.matrix_compare_key`, e.g. `preset:lite` vs `preset:full`). If modes differ, the tool skips comparison and exits `3` (exit `2` = metric regression, `1` = bad input file such as a non–perf-matrix JSON).

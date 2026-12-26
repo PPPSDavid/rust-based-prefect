@@ -14,6 +14,11 @@ name: Publish to TestPyPI
 on:
   workflow_dispatch:
     inputs:
+      dry_run:
+        description: "Build and verify wheels only (skip upload)"
+        required: false
+        default: true
+        type: boolean
       include_freethreaded:
         description: "Also build Linux cp314t wheel (experimental TestPyPI ABI; same VERSION)"
         required: false
@@ -125,7 +130,8 @@ jobs:
       - name: Build wheel (python-shim)
         if: matrix.slug != 'linux-aarch64'
         working-directory: python-shim
-        run: python -m build --wheel
+        shell: bash
+        run: bash ../scripts/build_wheel.sh
 
       - uses: ./.github/actions/build-arm64-wheel
         if: matrix.slug == 'linux-aarch64'
@@ -140,7 +146,7 @@ jobs:
           mkdir -p wheelhouse
           shopt -s nullglob
           for f in dist/*.whl; do
-            auditwheel repair "$f" -w wheelhouse || cp "$f" wheelhouse/
+            auditwheel repair "$f" -w wheelhouse
           done
 
       - name: Stage wheel (Windows / macOS)
@@ -151,10 +157,16 @@ jobs:
           mkdir -p wheelhouse
           cp dist/*.whl wheelhouse/
 
+      - name: Verify installed wheel
+        if: matrix.slug != 'linux-aarch64'
+        run: python scripts/verify_wheel.py
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.artifact-name }}
-          path: python-shim/wheelhouse/*.whl
+          if-no-files-found: error
+          path: |
+            python-shim/wheelhouse/*.whl
+            python-shim/wheelhouse/*.whl.sha256
 
   build-freethreaded:
     name: Linux x86_64 wheel (py3.14t experimental)
@@ -174,7 +186,8 @@ jobs:
           python -m pip install build auditwheel
       - name: Build wheel (python-shim)
         working-directory: python-shim
-        run: python -m build --wheel
+        shell: bash
+        run: bash ../scripts/build_wheel.sh
       - name: Auditwheel repair
         working-directory: python-shim
         shell: bash
@@ -182,19 +195,17 @@ jobs:
           mkdir -p wheelhouse
           shopt -s nullglob
           for f in dist/*.whl; do
-            auditwheel repair "$f" -w wheelhouse || cp "$f" wheelhouse/
+            auditwheel repair "$f" -w wheelhouse
           done
-      - name: Smoke install wheel on 3.14t
-        shell: bash
-        run: |
-          python -m venv /tmp/ifwh-ft
-          . /tmp/ifwh-ft/bin/activate
-          pip install python-shim/wheelhouse/*.whl
-          python -c "from prefect_compat.rust_bridge import native_library_available as n; assert n(); print('native ok')"
+      - name: Verify installed wheel
+        run: python scripts/verify_wheel.py
       - uses: actions/upload-artifact@v4
         with:
           name: wheel-linux-py314t
-          path: python-shim/wheelhouse/*.whl
+          if-no-files-found: error
+          path: |
+            python-shim/wheelhouse/*.whl
+            python-shim/wheelhouse/*.whl.sha256
 
   publish:
     needs: [build, build-freethreaded]
@@ -203,19 +214,30 @@ jobs:
           && needs.build.result == 'success'
           && (needs.build-freethreaded.result == 'success'
               || needs.build-freethreaded.result == 'skipped')
-          && github.event.inputs.dry_run != 'true' }}
+          && github.event.inputs.dry_run == 'false' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
         with:
           pattern: wheel-*
           path: wheels
-          merge-multiple: true
+          merge-multiple: false
 
       - name: Collect wheels for upload
         run: |
           mkdir -p dist
-          find wheels -name '*.whl' -exec cp -t dist {} +
+          # Linux ctypes wheels can have the same py3-none filename across minors.
+          # Keep the first verified build in stable artifact-name order.
+          export LC_ALL=C
+          for file in wheels/*/*.whl; do
+            name=$(basename "$file")
+            (cd "$(dirname "$file")" && sha256sum --check "$name.sha256")
+            if [[ -f "dist/$name" ]]; then
+              echo "Already staged $name, skipping duplicate $file"
+            else
+              cp -v "$file" dist/
+            fi
+          done
           ls -la dist/
 
       - name: Publish to TestPyPI

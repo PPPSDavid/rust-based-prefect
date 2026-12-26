@@ -20,7 +20,7 @@ jobs:
         with:
           enable-cache: true
       - name: Sync Python deps
-        run: uv sync --frozen --group dev --python 3.11
+        run: uv sync --locked --group dev --python 3.11
       - name: Ruff check
         run: uv run --python 3.11 ruff check .
       - name: Ruff format
@@ -43,7 +43,7 @@ jobs:
       - name: cargo fmt
         run: cargo fmt --manifest-path rust-engine/Cargo.toml -- --check
       - name: cargo clippy
-        run: cargo clippy --manifest-path rust-engine/Cargo.toml --all-targets -- -D warnings
+        run: cargo clippy --locked --manifest-path rust-engine/Cargo.toml --all-targets -- -D warnings
 
   version:
     name: Version sync
@@ -71,16 +71,16 @@ jobs:
         with:
           enable-cache: true
       - name: Sync Python deps
-        run: uv sync --frozen --group dev --python ${{ matrix.python-version }}
+        run: uv sync --locked --group dev --python ${{ matrix.python-version }}
       - uses: dtolnay/rust-toolchain@stable
       - name: Python tests
         # Pin interpreter explicitly: `uv run` otherwise re-creates .venv from
         # committed `.python-version` (3.12) and ignores the matrix sync.
-        run: uv run --python ${{ matrix.python-version }} pytest python-shim/tests static-planner/tests benchmarks/tests
+        run: uv run --python ${{ matrix.python-version }} python scripts/test.py
       - name: Airtight concurrency invariants
-        run: uv run --python ${{ matrix.python-version }} pytest -m airtight
+        run: uv run --python ${{ matrix.python-version }} python scripts/test.py -m airtight
       - name: Rust tests
-        run: cargo test --manifest-path rust-engine/Cargo.toml
+        run: cargo test --locked --manifest-path rust-engine/Cargo.toml
 
   python-rust-freethread:
     name: Python 3.14t experimental (non-blocking)
@@ -98,15 +98,15 @@ jobs:
         # psycopg-binary has GIL cp314 wheels only (no cp314t tag, no sdist).
         # This job does not run Postgres tests; skip the binary extra.
         run: >
-          uv sync --frozen --group dev --python 3.14t
+          uv sync --locked --group dev --python 3.14t
           --no-install-package psycopg-binary
       - uses: dtolnay/rust-toolchain@stable
       - name: Python tests
         run: >
           uv run --no-sync --python 3.14t
-          pytest python-shim/tests static-planner/tests benchmarks/tests
+          python scripts/test.py
       - name: Airtight concurrency invariants
-        run: uv run --no-sync --python 3.14t pytest -m airtight
+        run: uv run --no-sync --python 3.14t python scripts/test.py -m airtight
       - name: Install packaging tools
         run: |
           sudo apt-get update
@@ -115,7 +115,8 @@ jobs:
           python -m pip install build auditwheel
       - name: Build Linux cp314t wheel
         working-directory: python-shim
-        run: python -m build --wheel
+        shell: bash
+        run: bash ../scripts/build_wheel.sh
       - name: Auditwheel repair
         working-directory: python-shim
         shell: bash
@@ -123,19 +124,17 @@ jobs:
           mkdir -p wheelhouse
           shopt -s nullglob
           for f in dist/*.whl; do
-            auditwheel repair "$f" -w wheelhouse || cp "$f" wheelhouse/
+            auditwheel repair "$f" -w wheelhouse
           done
-      - name: Smoke install wheel on 3.14t
-        shell: bash
-        run: |
-          python -m venv /tmp/ifwh-ft
-          . /tmp/ifwh-ft/bin/activate
-          pip install python-shim/wheelhouse/*.whl
-          python -c "from prefect_compat.rust_bridge import native_library_available as n; assert n(); print('native ok', __import__('sys').abiflags)"
+      - name: Verify installed wheel
+        run: python scripts/verify_wheel.py
       - uses: actions/upload-artifact@v4
         with:
           name: ironflow-prefect-compat-wheel-linux-3.14t
-          path: python-shim/wheelhouse/*.whl
+          if-no-files-found: error
+          path: |
+            python-shim/wheelhouse/*.whl
+            python-shim/wheelhouse/*.whl.sha256
 
   python-rust-postgres:
     name: Python + Postgres (B1)
@@ -162,15 +161,13 @@ jobs:
         with:
           enable-cache: true
       - name: Sync Python deps
-        run: uv sync --frozen --group dev --python 3.12
+        run: uv sync --locked --group dev --python 3.12
       - uses: dtolnay/rust-toolchain@stable
       - name: Install libpq
         run: sudo apt-get update && sudo apt-get install -y libpq-dev
-      - name: Build rust-engine
-        run: cargo build --manifest-path rust-engine/Cargo.toml
       - name: Postgres store + claim tests
         run: >
-          uv run --python 3.12 pytest
+          uv run --python 3.12 python scripts/test.py
           python-shim/tests/test_postgres_store.py
           python-shim/tests/test_persistence_store.py
           -q
@@ -196,7 +193,8 @@ jobs:
           python -m pip install build auditwheel
       - name: Build wheel (python-shim)
         working-directory: python-shim
-        run: python -m build --wheel
+        shell: bash
+        run: bash ../scripts/build_wheel.sh
       - name: Auditwheel repair (manylinux tag)
         working-directory: python-shim
         shell: bash
@@ -204,19 +202,17 @@ jobs:
           mkdir -p wheelhouse
           shopt -s nullglob
           for f in dist/*.whl; do
-            auditwheel repair "$f" -w wheelhouse || cp "$f" wheelhouse/
+            auditwheel repair "$f" -w wheelhouse
           done
-      - name: Smoke install wheel
-        shell: bash
-        run: |
-          python -m venv /tmp/ifwh
-          . /tmp/ifwh/bin/activate
-          pip install python-shim/wheelhouse/*.whl
-          python -c "from prefect_compat.rust_bridge import native_library_available as n; assert n(); print('native ok')"
+      - name: Verify installed wheel
+        run: python scripts/verify_wheel.py
       - uses: actions/upload-artifact@v4
         with:
           name: ironflow-prefect-compat-wheel-linux-${{ matrix.python-version }}
-          path: python-shim/wheelhouse/*.whl
+          if-no-files-found: error
+          path: |
+            python-shim/wheelhouse/*.whl
+            python-shim/wheelhouse/*.whl.sha256
 
   wheel-linux-aarch64:
     name: Linux aarch64 wheel (bundled ironflow_engine)
@@ -231,7 +227,10 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: ironflow-prefect-compat-wheel-linux-aarch64
-          path: python-shim/wheelhouse/*.whl
+          if-no-files-found: error
+          path: |
+            python-shim/wheelhouse/*.whl
+            python-shim/wheelhouse/*.whl.sha256
 
   wheel-windows:
     name: Windows wheel (py${{ matrix.python-version }})
@@ -252,27 +251,23 @@ jobs:
           python -m pip install build
       - name: Build wheel (python-shim)
         working-directory: python-shim
-        run: python -m build --wheel
+        shell: bash
+        run: bash ../scripts/build_wheel.sh
       - name: Stage wheel for artifact
         shell: bash
         working-directory: python-shim
         run: |
           mkdir -p wheelhouse
           cp dist/*.whl wheelhouse/
-      - name: Smoke install wheel
-        shell: pwsh
-        run: |
-          $venv = Join-Path $env:RUNNER_TEMP "ifwh-win"
-          python -m venv $venv
-          $pip = Join-Path $venv "Scripts\pip.exe"
-          $py = Join-Path $venv "Scripts\python.exe"
-          $whl = (Get-Item "python-shim\wheelhouse\*.whl" | Select-Object -First 1).FullName
-          & $pip install $whl
-          & $py -c "from prefect_compat.rust_bridge import native_library_available as n; assert n(); print('native ok')"
+      - name: Verify installed wheel
+        run: python scripts/verify_wheel.py
       - uses: actions/upload-artifact@v4
         with:
           name: ironflow-prefect-compat-wheel-windows-${{ matrix.python-version }}
-          path: python-shim/wheelhouse/*.whl
+          if-no-files-found: error
+          path: |
+            python-shim/wheelhouse/*.whl
+            python-shim/wheelhouse/*.whl.sha256
 
   wheel-macos:
     name: macOS wheel (py${{ matrix.python-version }})
@@ -293,24 +288,23 @@ jobs:
           python -m pip install build
       - name: Build wheel (python-shim)
         working-directory: python-shim
-        run: python -m build --wheel
+        shell: bash
+        run: bash ../scripts/build_wheel.sh
       - name: Stage wheel for artifact
         shell: bash
         working-directory: python-shim
         run: |
           mkdir -p wheelhouse
           cp dist/*.whl wheelhouse/
-      - name: Smoke install wheel
-        shell: bash
-        run: |
-          python -m venv /tmp/ifwh-macos
-          . /tmp/ifwh-macos/bin/activate
-          pip install python-shim/wheelhouse/*.whl
-          python -c "from prefect_compat.rust_bridge import native_library_available as n; assert n(); print('native ok')"
+      - name: Verify installed wheel
+        run: python scripts/verify_wheel.py
       - uses: actions/upload-artifact@v4
         with:
           name: ironflow-prefect-compat-wheel-macos-${{ matrix.python-version }}
-          path: python-shim/wheelhouse/*.whl
+          if-no-files-found: error
+          path: |
+            python-shim/wheelhouse/*.whl
+            python-shim/wheelhouse/*.whl.sha256
 
   frontend:
     name: Frontend tests
@@ -345,7 +339,7 @@ jobs:
         with:
           enable-cache: true
       - name: Sync Python deps
-        run: uv sync --frozen --group dev --python 3.11
+        run: uv sync --locked --group dev --python 3.11
       - name: Expose uv venv on PATH
         run: echo "${GITHUB_WORKSPACE}/.venv/bin" >> "$GITHUB_PATH"
       - name: Install frontend and Playwright
