@@ -56,16 +56,16 @@ You want **`native_library_available=True`** when using the intended Rust-backed
 
 Maintainers may publish to **TestPyPI** (validation) and/or **production PyPI**; see [Distribution](https://github.com/PPPSDavid/rust-based-prefect/blob/main/docs/DISTRIBUTION.md) and [Releasing](https://github.com/PPPSDavid/rust-based-prefect/blob/main/RELEASING.md) (maintainer-oriented files; not part of the hosted MkDocs site).
 
-Prebuilt wheels are published for **CPython 3.11, 3.12, 3.13, and 3.14** on:
+CI builds wheels for **standard CPython 3.11 through 3.15**. For 3.15, use a source checkout until a release includes the matching wheel. Check the [published files](https://pypi.org/project/ironflow-prefect-compat/#files) before installing.
 
 | Platform | Typical wheel tag |
 | --- | --- |
-| Linux x86_64 | `manylinux_*_x86_64` · `cp311` / `cp312` / `cp313` / `cp314` |
-| Linux aarch64 (e.g. Raspberry Pi 64-bit) | `manylinux_*_aarch64` · `cp311` / `cp312` / `cp313` / `cp314` |
-| Windows x86_64 | `win_amd64` · `cp311` / `cp312` / `cp313` / `cp314` |
-| macOS (universal2 from CI) | `macosx_*_universal2` · `cp311` / `cp312` / `cp313` / `cp314` |
+| Linux x86_64 | `manylinux_*_x86_64` · `cp311` / `cp312` / `cp313` / `cp314` / `cp315` |
+| Linux aarch64 (e.g. Raspberry Pi 64-bit) | `manylinux_*_aarch64` · `cp311` / `cp312` / `cp313` / `cp314` / `cp315` |
+| Windows x86_64 | `win_amd64` · `cp311` / `cp312` / `cp313` / `cp314` / `cp315` |
+| macOS (universal2 from CI) | `macosx_*_universal2` · `cp311` / `cp312` / `cp313` / `cp314` / `cp315` |
 
-**CPython 3.15 and newer** are not guaranteed to have prebuilt wheels yet; **`pip`** / **`uv`** may fall back to **sdist** (needs Rust/`cargo` during install) or fail until wheels exist—use **3.11–3.14** for the smoothest install, or a full checkout + `cargo build`.
+**CPython 3.16 and newer** are not guaranteed to have prebuilt wheels yet; **`pip`** / **`uv`** may fall back to **sdist** (needs Rust/`cargo` during install) or fail until wheels exist—use **3.11–3.14** for the smoothest install, or a full checkout + `cargo build`.
 
 ### Free-threaded CPython 3.14t (experimental)
 
