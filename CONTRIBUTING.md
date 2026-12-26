@@ -10,11 +10,11 @@ This is the command reference for working from a **repository checkout**. Agents
 
 ```bash
 # Install uv: https://docs.astral.sh/uv/getting-started/installation/
-uv sync --frozen --group dev
+uv sync --locked --group dev
 cargo build --manifest-path rust-engine/Cargo.toml
 ```
 
-This uses the root workspace (`python-shim` + `static-planner`) and the committed `uv.lock`. Prefer `uv run pytest …` / `uv run ruff …` afterward.
+This uses the root workspace (`python-shim` + `static-planner`) and the committed `uv.lock`. Prefer `uv run --locked python scripts/test.py …` / `uv run ruff …` afterward.
 
 **Conda (optional; full desktop stack including Prefect pin):**
 
@@ -79,13 +79,23 @@ Optional git hooks: `pre-commit install` (ruff + rustfmt only; clippy is too slo
 
 ## Tests
 
-From the repo root (`pytest.ini` sets `PYTHONPATH` for all packages):
+From a fresh checkout with uv and stable Rust, run `uv run --locked python scripts/test.py`.
+It builds the checkout's debug library with Cargo, checks native symbols, and runs the shim,
+planner, benchmark and tooling tests. It replaces inherited `PYTHONPATH` and
+`IRONFLOW_RUST_LIB` for test processes only. No PyPI installation of IronFlow is needed.
+Pass pytest arguments after the script name to select a file or marker.
+
+Use a separate environment per interpreter when switching versions or running in parallel.
+For example, on POSIX run
+`UV_PROJECT_ENVIRONMENT=../ironflow-env-315 uv run --locked --python 3.15 python scripts/test.py`.
+
+From the repo root:
 
 ```bash
 python scripts/check_version_sync.py   # optional: verify VERSION ↔ artifacts
-uv run pytest python-shim/tests static-planner/tests benchmarks/tests
-uv run pytest -m airtight
-cargo test --manifest-path rust-engine/Cargo.toml
+uv run --locked python scripts/test.py
+uv run --locked python scripts/test.py -m airtight
+cargo test --locked --manifest-path rust-engine/Cargo.toml
 npm --prefix frontend test
 npm --prefix frontend run build
 ```
