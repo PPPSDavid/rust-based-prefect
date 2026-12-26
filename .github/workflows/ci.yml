@@ -269,43 +269,6 @@ jobs:
             python-shim/wheelhouse/*.whl
             python-shim/wheelhouse/*.whl.sha256
 
-  wheel-macos:
-    name: macOS wheel (py${{ matrix.python-version }})
-    runs-on: macos-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        python-version: ["3.11", "3.12", "3.13", "3.14", "3.15"]
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: ${{ matrix.python-version }}
-      - uses: dtolnay/rust-toolchain@stable
-      - name: Install packaging tools
-        run: |
-          python -m pip install --upgrade pip
-          python -m pip install build
-      - name: Build wheel (python-shim)
-        working-directory: python-shim
-        shell: bash
-        run: bash ../scripts/build_wheel.sh
-      - name: Stage wheel for artifact
-        shell: bash
-        working-directory: python-shim
-        run: |
-          mkdir -p wheelhouse
-          cp dist/*.whl wheelhouse/
-      - name: Verify installed wheel
-        run: python scripts/verify_wheel.py
-      - uses: actions/upload-artifact@v4
-        with:
-          name: ironflow-prefect-compat-wheel-macos-${{ matrix.python-version }}
-          if-no-files-found: error
-          path: |
-            python-shim/wheelhouse/*.whl
-            python-shim/wheelhouse/*.whl.sha256
-
   frontend:
     name: Frontend tests
     runs-on: ubuntu-latest

@@ -68,6 +68,7 @@ def test_missing_classifier_fails(tmp_path: Path) -> None:
         'python-version: ["3.11", "3.12"]\nCIBW_BUILD: "cp311-* cp312-*"\n',
         encoding="utf-8",
     )
+    (wf / "macos-wheels.yml").write_text('python-version: ["3.11"]\n', encoding="utf-8")
     (wf / "publish-pypi.yml").write_text(
         'python-version: "3.11"\npython-version: "3.12"\nCIBW_BUILD: "cp311-* cp312-*"\n',
         encoding="utf-8",
@@ -78,6 +79,7 @@ def test_missing_classifier_fails(tmp_path: Path) -> None:
     )
     errors = mod.check_repo(tmp_path, expected=["3.11", "3.12"])
     assert any("classifiers missing" in e for e in errors)
+    assert any("macos-wheels.yml" in e for e in errors)
 
 
 def test_require_freethreaded_flag() -> None:

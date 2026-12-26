@@ -157,7 +157,7 @@ Outputs:
 
 Workflow: `.github/workflows/perf-benchmarks.yml`
 
-- Relevant PRs run Lite on Linux, Windows and macOS with Python 3.15. Each run uses three measured iterations, one warmup and one worker.
+- Relevant PRs run Lite on Linux with Python 3.15. Windows and macOS Lite run on the Monday schedule and manual dispatch. Each run uses three measured iterations, one warmup and one worker.
 - Linux first checks out the base SHA and copies the candidate benchmark modules and launcher into that checkout. Both engines run the same workload on the same runner, sequentially. The base SHA identifies its engine source. The PR defines the measuring code. Linux also runs Subflow Lite.
 - Regression thresholds produce advisory warnings. A skipped comparison also raises a warning. Build, native validation, workload and command failures fail their jobs.
 - Main pushes, Monday at 06:00 UTC, and manual dispatch run Full, Subflow and Reference, with two warmups and five measured samples each. JSON and Markdown artifacts stay in Actions. Refresh the checked-in reference only after review.
