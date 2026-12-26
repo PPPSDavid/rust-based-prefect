@@ -1,0 +1,3307 @@
+{
+  "metadata": {
+    "timestamp_utc": "2026-12-26T03:51:52.466732+00:00",
+    "git_sha": "1df55446f3c72acbaed390694fef8dee096ce6c9",
+    "python_version": "3.15.2",
+    "rust_version": "rustc 1.101.0 (4fe83d837 2026-12-22)",
+    "architecture": "x86_64",
+    "build_profile": "release",
+    "persistence_backend": "sqlite",
+    "rust_fsm_active": true,
+    "workload_config": {
+      "medium_narrow_heavy_mixed_warm": {
+        "name": "medium_narrow_heavy_mixed_warm",
+        "flow_count": 40,
+        "tasks_per_flow": 8,
+        "task_events_per_task": 5,
+        "read_ratio": 0.5,
+        "mixed": true,
+        "cold_start": false,
+        "sqlite_enabled": true,
+        "decorator_hook_profile": null,
+        "decorator_map_width": null,
+        "decorator_submit_width": null,
+        "subflow_profile": null,
+        "mixed_reader_count": 1,
+        "fsm_task_lifecycle": false,
+        "gcl_profile": null,
+        "resolve_terminal_children": null,
+        "cpu_bound": false,
+        "map_runner": "thread",
+        "reference_flow": null
+      },
+      "micro_chain_threadpool_100": {
+        "name": "micro_chain_threadpool_100",
+        "flow_count": 1,
+        "tasks_per_flow": 100,
+        "task_events_per_task": 0,
+        "read_ratio": 0.0,
+        "mixed": false,
+        "cold_start": true,
+        "sqlite_enabled": true,
+        "decorator_hook_profile": null,
+        "decorator_map_width": null,
+        "decorator_submit_width": null,
+        "subflow_profile": null,
+        "mixed_reader_count": 1,
+        "fsm_task_lifecycle": false,
+        "gcl_profile": null,
+        "resolve_terminal_children": null,
+        "cpu_bound": false,
+        "map_runner": "thread",
+        "reference_flow": "chain"
+      },
+      "micro_map_threadpool_500": {
+        "name": "micro_map_threadpool_500",
+        "flow_count": 1,
+        "tasks_per_flow": 500,
+        "task_events_per_task": 0,
+        "read_ratio": 0.0,
+        "mixed": false,
+        "cold_start": true,
+        "sqlite_enabled": true,
+        "decorator_hook_profile": null,
+        "decorator_map_width": null,
+        "decorator_submit_width": null,
+        "subflow_profile": null,
+        "mixed_reader_count": 1,
+        "fsm_task_lifecycle": false,
+        "gcl_profile": null,
+        "resolve_terminal_children": null,
+        "cpu_bound": false,
+        "map_runner": "thread",
+        "reference_flow": "map"
+      },
+      "micro_submit_threadpool_wide": {
+        "name": "micro_submit_threadpool_wide",
+        "flow_count": 10,
+        "tasks_per_flow": 1,
+        "task_events_per_task": 0,
+        "read_ratio": 0.0,
+        "mixed": false,
+        "cold_start": true,
+        "sqlite_enabled": true,
+        "decorator_hook_profile": null,
+        "decorator_map_width": null,
+        "decorator_submit_width": 100,
+        "subflow_profile": null,
+        "mixed_reader_count": 1,
+        "fsm_task_lifecycle": false,
+        "gcl_profile": null,
+        "resolve_terminal_children": null,
+        "cpu_bound": false,
+        "map_runner": "thread",
+        "reference_flow": null
+      },
+      "small_narrow_few_write_cold": {
+        "name": "small_narrow_few_write_cold",
+        "flow_count": 10,
+        "tasks_per_flow": 4,
+        "task_events_per_task": 1,
+        "read_ratio": 0.1,
+        "mixed": false,
+        "cold_start": true,
+        "sqlite_enabled": true,
+        "decorator_hook_profile": null,
+        "decorator_map_width": null,
+        "decorator_submit_width": null,
+        "subflow_profile": null,
+        "mixed_reader_count": 1,
+        "fsm_task_lifecycle": false,
+        "gcl_profile": null,
+        "resolve_terminal_children": null,
+        "cpu_bound": false,
+        "map_runner": "thread",
+        "reference_flow": null
+      },
+      "subflow_inline_depth_3": {
+        "name": "subflow_inline_depth_3",
+        "flow_count": 3,
+        "tasks_per_flow": 10,
+        "task_events_per_task": 3,
+        "read_ratio": 0.0,
+        "mixed": false,
+        "cold_start": true,
+        "sqlite_enabled": true,
+        "decorator_hook_profile": null,
+        "decorator_map_width": null,
+        "decorator_submit_width": null,
+        "subflow_profile": "inline_depth",
+        "mixed_reader_count": 1,
+        "fsm_task_lifecycle": false,
+        "gcl_profile": null,
+        "resolve_terminal_children": null,
+        "cpu_bound": false,
+        "map_runner": "thread",
+        "reference_flow": null
+      }
+    },
+    "os": "Linux-6.18.64-x86_64-with-glibc2.41",
+    "seed": 20260416,
+    "repetitions": 5,
+    "warmups": 2,
+    "jobs": 1,
+    "matrix_compare_key": "preset:reference",
+    "matrix_mode": "preset `reference`"
+  },
+  "recipes": [
+    "small_narrow_few_write_cold",
+    "medium_narrow_heavy_mixed_warm",
+    "micro_map_threadpool_500",
+    "micro_chain_threadpool_100",
+    "micro_submit_threadpool_wide",
+    "subflow_inline_depth_3"
+  ],
+  "samples": [
+    {
+      "recipe": "medium_narrow_heavy_mixed_warm",
+      "iteration": 1,
+      "warmup": false,
+      "seed": 20261097,
+      "wall_clock_seconds": 0.42931661599868676,
+      "counts": {
+        "flows_created": 40,
+        "tasks_created": 340,
+        "flow_transitions": 120,
+        "task_events_recorded": 1620,
+        "read_queries": 180
+      },
+      "throughput": {
+        "flows_per_sec": 93.17132975846049,
+        "tasks_per_sec": 791.9563029469142,
+        "transitions_per_sec": 279.5139892753815,
+        "task_events_per_sec": 3773.43885521765
+      },
+      "latency_ms": {
+        "create_flow": {
+          "count": 40.0,
+          "p50": 1.746270998410182,
+          "p95": 2.554738155231462,
+          "p99": 7.256684620588203
+        },
+        "set_flow_state": {
+          "count": 40.0,
+          "p50": 0.7234274999063928,
+          "p95": 1.7936395011929562,
+          "p99": 1.9198157993378118
+        },
+        "create_task": {
+          "count": 340.0,
+          "p50": 0.5851934984093532,
+          "p95": 0.8586961517721647,
+          "p99": 2.0778305701969657
+        },
+        "record_task_event": {
+          "count": 1620.0,
+          "p50": 0.014294000720838085,
+          "p95": 0.04242125105520245,
+          "p99": 0.16173571813851595
+        },
+        "query.list_flow_runs": {
+          "count": 62.0,
+          "p50": 0.5394185027398635,
+          "p95": 0.9872770482616033,
+          "p99": 1.7709028381068492
+        },
+        "query.list_task_runs": {
+          "count": 65.0,
+          "p50": 0.11221400200156495,
+          "p95": 0.28307019965723157,
+          "p99": 0.4419011974823661
+        },
+        "query.list_events": {
+          "count": 53.0,
+          "p50": 0.06146800296846777,
+          "p95": 0.2123781989212148,
+          "p99": 0.2491713617928326
+        },
+        "query.get_flow_run_detail": {
+          "count": 71.0,
+          "p50": 0.08347599941771477,
+          "p95": 1.2370914992061444,
+          "p99": 1.6991318989312276
+        }
+      },
+      "process": {
+        "cpu_seconds_used": 0.2882679370000001,
+        "rss_bytes_start": 38170624.0,
+        "rss_bytes_end": 38395904.0,
+        "rss_bytes_delta": 225280.0
+      },
+      "sqlite": {
+        "db_bytes_before": 4096.0,
+        "db_bytes_after": 475136.0,
+        "db_bytes_growth": 471040.0,
+        "wal_bytes_before": 852872.0,
+        "wal_bytes_after": 4161232.0,
+        "wal_bytes_growth": 3308360.0,
+        "bytes_per_write_op": 222.18867924528303
+      }
+    },
+    {
+      "recipe": "medium_narrow_heavy_mixed_warm",
+      "iteration": 1,
+      "warmup": true,
+      "seed": 20262096,
+      "wall_clock_seconds": 0.4094308950006962,
+      "counts": {
+        "flows_created": 40,
+        "tasks_created": 340,
+        "flow_transitions": 120,
+        "task_events_recorded": 1620,
+        "read_queries": 180
+      },
+      "throughput": {
+        "flows_per_sec": 97.69658442588214,
+        "tasks_per_sec": 830.4209676199982,
+        "transitions_per_sec": 293.0897532776464,
+        "task_events_per_sec": 3956.711669248227
+      },
+      "latency_ms": {
+        "create_flow": {
+          "count": 40.0,
+          "p50": 1.7907189976540394,
+          "p95": 2.4925329042162048,
+          "p99": 3.1683290572982514
+        },
+        "set_flow_state": {
+          "count": 40.0,
+          "p50": 0.7586705032736063,
+          "p95": 1.1173016497195931,
+          "p99": 1.5968561374029377
+        },
+        "create_task": {
+          "count": 340.0,
+          "p50": 0.5888129962841049,
+          "p95": 0.8639508490887238,
+          "p99": 1.0024111297389027
+        },
+        "record_task_event": {
+          "count": 1620.0,
+          "p50": 0.015440498827956617,
+          "p95": 0.050194800132885575,
+          "p99": 0.08729529079573695
+        },
+        "query.list_task_runs": {
+          "count": 60.0,
+          "p50": 0.11816049664048478,
+          "p95": 0.27269944912404753,
+          "p99": 0.4927610199956689
+        },
+        "query.list_flow_runs": {
+          "count": 68.0,
+          "p50": 0.559302501642378,
+          "p95": 0.9684896540420596,
+          "p99": 1.064743651659228
+        },
+        "query.get_flow_run_detail": {
+          "count": 63.0,
+          "p50": 0.09088899969356135,
+          "p95": 1.4605116040911525,
+          "p99": 1.898799558985047
+        },
+        "query.list_events": {
+          "count": 52.0,
+          "p50": 0.05929750113864429,
+          "p95": 0.09024439896165859,
+          "p99": 0.14520909840939566
+        }
+      },
+      "process": {
+        "cpu_seconds_used": 0.26600167,
+        "rss_bytes_start": 35868672.0,
+        "rss_bytes_end": 37965824.0,
+        "rss_bytes_delta": 2097152.0
+      },
+      "sqlite": {
+        "db_bytes_before": 4096.0,
+        "db_bytes_after": 471040.0,
+        "db_bytes_growth": 466944.0,
+        "wal_bytes_before": 852872.0,
+        "wal_bytes_after": 4165352.0,
+        "wal_bytes_growth": 3312480.0,
+        "bytes_per_write_op": 220.2566037735849
+      }
+    },
+    {
+      "recipe": "medium_narrow_heavy_mixed_warm",
+      "iteration": 2,
+      "warmup": false,
+      "seed": 20261098,
+      "wall_clock_seconds": 0.3980791119975038,
+      "counts": {
+        "flows_created": 40,
+        "tasks_created": 340,
+        "flow_transitions": 120,
+        "task_events_recorded": 1620,
+        "read_queries": 180
+      },
+      "throughput": {
+        "flows_per_sec": 100.48253926031373,
+        "tasks_per_sec": 854.1015837126666,
+        "transitions_per_sec": 301.4476177809412,
+        "task_events_per_sec": 4069.542840042706
+      },
+      "latency_ms": {
+        "create_flow": {
+          "count": 40.0,
+          "p50": 1.738759001455037,
+          "p95": 2.411288594157668,
+          "p99": 2.488389999998617
+        },
+        "set_flow_state": {
+          "count": 40.0,
+          "p50": 0.6976374970690813,
+          "p95": 0.9658330018282868,
+          "p99": 1.0017146432073787
+        },
+        "create_task": {
+          "count": 340.0,
+          "p50": 0.5754369994974695,
+          "p95": 0.8229485491028754,
+          "p99": 1.5092104698851472
+        },
+        "record_task_event": {
+          "count": 1620.0,
+          "p50": 0.014380999346030876,
+          "p95": 0.03443620371399447,
+          "p99": 0.07685843957006
+        },
+        "query.list_task_runs": {
+          "count": 47.0,
+          "p50": 0.1116070052376017,
+          "p95": 0.278343798709102,
+          "p99": 0.6013280387560371
+        },
+        "query.get_flow_run_detail": {
+          "count": 74.0,
+          "p50": 0.08301400157506578,
+          "p95": 1.2035769490466919,
+          "p99": 1.707130348077044
+        },
+        "query.list_flow_runs": {
+          "count": 66.0,
+          "p50": 0.5352560001483653,
+          "p95": 0.9648429968365235,
+          "p99": 1.0138318997633178
+        },
+        "query.list_events": {
+          "count": 67.0,
+          "p50": 0.05590100045083091,
+          "p95": 0.1488862013502512,
+          "p99": 0.17645371844992042
+        }
+      },
+      "process": {
+        "cpu_seconds_used": 0.27117397499999996,
+        "rss_bytes_start": 38395904.0,
+        "rss_bytes_end": 38522880.0,
+        "rss_bytes_delta": 126976.0
+      },
+      "sqlite": {
+        "db_bytes_before": 4096.0,
+        "db_bytes_after": 471040.0,
+        "db_bytes_growth": 466944.0,
+        "wal_bytes_before": 852872.0,
+        "wal_bytes_after": 4140632.0,
+        "wal_bytes_growth": 3287760.0,
+        "bytes_per_write_op": 220.2566037735849
+      }
+    },
+    {
+      "recipe": "medium_narrow_heavy_mixed_warm",
+      "iteration": 2,
+      "warmup": true,
+      "seed": 20263096,
+      "wall_clock_seconds": 0.3292366090026917,
+      "counts": {
+        "flows_created": 40,
+        "tasks_created": 340,
+        "flow_transitions": 120,
+        "task_events_recorded": 1620,
+        "read_queries": 180
+      },
+      "throughput": {
+        "flows_per_sec": 121.49317210247715,
+        "tasks_per_sec": 1032.6919628710557,
+        "transitions_per_sec": 364.4795163074314,
+        "task_events_per_sec": 4920.473470150325
+      },
+      "latency_ms": {
+        "create_flow": {
+          "count": 40.0,
+          "p50": 1.4959920008550398,
+          "p95": 2.133852596671204,
+          "p99": 2.981965324943303
+        },
+        "set_flow_state": {
+          "count": 40.0,
+          "p50": 0.6200649986567441,
+          "p95": 1.0461087036674144,
+          "p99": 1.381683546860586
+        },
+        "create_task": {
+          "count": 340.0,
+          "p50": 0.4382759980217088,
+          "p95": 0.7643821936653694,
+          "p99": 1.1516155613207957
+        },
+        "record_task_event": {
+          "count": 1620.0,
+          "p50": 0.013792501704301685,
+          "p95": 0.030306454209494404,
+          "p99": 0.05785856963484548
+        },
+        "query.list_flow_runs": {
+          "count": 53.0,
+          "p50": 0.5169930009287782,
+          "p95": 0.7925377998617478,
+          "p99": 1.0514017156674527
+        },
+        "query.list_task_runs": {
+          "count": 68.0,
+          "p50": 0.10653349818312563,
+          "p95": 0.25272335260524414,
+          "p99": 0.31958209940057714
+        },
+        "query.get_flow_run_detail": {
+          "count": 78.0,
+          "p50": 0.07892500070738606,
+          "p95": 1.425202852624352,
+          "p99": 1.564553201533272
+        },
+        "query.list_events": {
+          "count": 59.0,
+          "p50": 0.05284799408400431,
+          "p95": 0.08625439804745838,
+          "p99": 0.12767699838150293
+        }
+      },
+      "process": {
+        "cpu_seconds_used": 0.20096363000000006,
+        "rss_bytes_start": 37965824.0,
+        "rss_bytes_end": 38170624.0,
+        "rss_bytes_delta": 204800.0
+      },
+      "sqlite": {
+        "db_bytes_before": 4096.0,
+        "db_bytes_after": 475136.0,
+        "db_bytes_growth": 471040.0,
+        "wal_bytes_before": 852872.0,
+        "wal_bytes_after": 4148872.0,
+        "wal_bytes_growth": 3296000.0,
+        "bytes_per_write_op": 222.18867924528303
+      }
+    },
+    {
+      "recipe": "medium_narrow_heavy_mixed_warm",
+      "iteration": 3,
+      "warmup": false,
+      "seed": 20261099,
+      "wall_clock_seconds": 0.3833373160014162,
+      "counts": {
+        "flows_created": 40,
+        "tasks_created": 340,
+        "flow_transitions": 120,
+        "task_events_recorded": 1620,
+        "read_queries": 180
+      },
+      "throughput": {
+        "flows_per_sec": 104.34674196929011,
+        "tasks_per_sec": 886.947306738966,
+        "transitions_per_sec": 313.0402259078703,
+        "task_events_per_sec": 4226.043049756249
+      },
+      "latency_ms": {
+        "create_flow": {
+          "count": 40.0,
+          "p50": 1.7538409992994275,
+          "p95": 2.575643048839993,
+          "p99": 2.689516861573793
+        },
+        "set_flow_state": {
+          "count": 40.0,
+          "p50": 0.7175190003181342,
+          "p95": 1.008760798140429,
+          "p99": 1.505926420650212
+        },
+        "create_task": {
+          "count": 340.0,
+          "p50": 0.5672199986292981,
+          "p95": 0.7617096969624981,
+          "p99": 0.9487564134906279
+        },
+        "record_task_event": {
+          "count": 1620.0,
+          "p50": 0.014092503988649696,
+          "p95": 0.0331662504322594,
+          "p99": 0.07076993148075417
+        },
+        "query.list_flow_runs": {
+          "count": 62.0,
+          "p50": 0.5276949996186886,
+          "p95": 0.9015574549266603,
+          "p99": 1.2534954124566866
+        },
+        "query.get_flow_run_detail": {
+          "count": 79.0,
+          "p50": 0.08375799370696768,
+          "p95": 1.4256244037824217,
+          "p99": 1.6103886609198526
+        },
+        "query.list_task_runs": {
+          "count": 60.0,
+          "p50": 0.10819200178957544,
+          "p95": 0.2606218484288547,
+          "p99": 0.2872776933509158
+        },
+        "query.list_events": {
+          "count": 58.0,
+          "p50": 0.056436001614201814,
+          "p95": 0.17552565113874152,
+          "p99": 0.3497070985031314
+        }
+      },
+      "process": {
+        "cpu_seconds_used": 0.24420632999999992,
+        "rss_bytes_start": 38522880.0,
+        "rss_bytes_end": 38522880.0,
+        "rss_bytes_delta": 0.0
+      },
+      "sqlite": {
+        "db_bytes_before": 4096.0,
+        "db_bytes_after": 471040.0,
+        "db_bytes_growth": 466944.0,
+        "wal_bytes_before": 852872.0,
+        "wal_bytes_after": 4140632.0,
+        "wal_bytes_growth": 3287760.0,
+        "bytes_per_write_op": 220.2566037735849
+      }
+    },
+    {
+      "recipe": "medium_narrow_heavy_mixed_warm",
+      "iteration": 4,
+      "warmup": false,
+      "seed": 20261100,
+      "wall_clock_seconds": 0.39162938200024655,
+      "counts": {
+        "flows_created": 40,
+        "tasks_created": 340,
+        "flow_transitions": 120,
+        "task_events_recorded": 1620,
+        "read_queries": 180
+      },
+      "throughput": {
+        "flows_per_sec": 102.13738253166821,
+        "tasks_per_sec": 868.1677515191798,
+        "transitions_per_sec": 306.4121475950046,
+        "task_events_per_sec": 4136.563992532562
+      },
+      "latency_ms": {
+        "create_flow": {
+          "count": 40.0,
+          "p50": 1.753931999701308,
+          "p95": 2.5312104964541504,
+          "p99": 2.6926090077176923
+        },
+        "set_flow_state": {
+          "count": 40.0,
+          "p50": 0.7327825005631894,
+          "p95": 1.9006160469871247,
+          "p99": 2.7225226628797827
+        },
+        "create_task": {
+          "count": 340.0,
+          "p50": 0.5471250042319298,
+          "p95": 0.8176868501323042,
+          "p99": 1.1202079185750335
+        },
+        "record_task_event": {
+          "count": 1620.0,
+          "p50": 0.014243498299038038,
+          "p95": 0.03391869759070687,
+          "p99": 0.06506070487375837
+        },
+        "query.list_flow_runs": {
+          "count": 66.0,
+          "p50": 0.5527399989659898,
+          "p95": 1.0322082507627783,
+          "p99": 1.9871063504979247
+        },
+        "query.get_flow_run_detail": {
+          "count": 84.0,
+          "p50": 0.08274149513454176,
+          "p95": 0.9755263992701657,
+          "p99": 1.4713473167648772
+        },
+        "query.list_task_runs": {
+          "count": 63.0,
+          "p50": 0.10876799933612347,
+          "p95": 0.315891105128685,
+          "p99": 0.44661246123723686
+        },
+        "query.list_events": {
+          "count": 51.0,
+          "p50": 0.056848999520298094,
+          "p95": 0.1419040017935913,
+          "p99": 0.15547400107607245
+        }
+      },
+      "process": {
+        "cpu_seconds_used": 0.25646578500000006,
+        "rss_bytes_start": 38522880.0,
+        "rss_bytes_end": 38522880.0,
+        "rss_bytes_delta": 0.0
+      },
+      "sqlite": {
+        "db_bytes_before": 4096.0,
+        "db_bytes_after": 471040.0,
+        "db_bytes_growth": 466944.0,
+        "wal_bytes_before": 852872.0,
+        "wal_bytes_after": 4165352.0,
+        "wal_bytes_growth": 3312480.0,
+        "bytes_per_write_op": 220.2566037735849
+      }
+    },
+    {
+      "recipe": "medium_narrow_heavy_mixed_warm",
+      "iteration": 5,
+      "warmup": false,
+      "seed": 20261101,
+      "wall_clock_seconds": 0.3474901809968287,
+      "counts": {
+        "flows_created": 40,
+        "tasks_created": 340,
+        "flow_transitions": 120,
+        "task_events_recorded": 1620,
+        "read_queries": 180
+      },
+      "throughput": {
+        "flows_per_sec": 115.11116626447942,
+        "tasks_per_sec": 978.4449132480752,
+        "transitions_per_sec": 345.3334987934383,
+        "task_events_per_sec": 4662.002233711417
+      },
+      "latency_ms": {
+        "create_flow": {
+          "count": 40.0,
+          "p50": 1.5820329972484615,
+          "p95": 2.0809908550290857,
+          "p99": 2.1685527942463523
+        },
+        "set_flow_state": {
+          "count": 40.0,
+          "p50": 0.6302984984358773,
+          "p95": 0.9153771501587471,
+          "p99": 0.9518008369195741
+        },
+        "create_task": {
+          "count": 340.0,
+          "p50": 0.49598899568081833,
+          "p95": 0.7228646478324663,
+          "p99": 1.014874488391797
+        },
+        "record_task_event": {
+          "count": 1620.0,
+          "p50": 0.013921999197918922,
+          "p95": 0.031995095559977926,
+          "p99": 0.07943414078908972
+        },
+        "query.list_events": {
+          "count": 58.0,
+          "p50": 0.054353000450646505,
+          "p95": 0.12196850329928566,
+          "p99": 0.37870194733841345
+        },
+        "query.get_flow_run_detail": {
+          "count": 77.0,
+          "p50": 0.08332300058100373,
+          "p95": 1.5297299993108027,
+          "p99": 1.8059518389054574
+        },
+        "query.list_flow_runs": {
+          "count": 61.0,
+          "p50": 0.5435260027297772,
+          "p95": 0.8252589977928437,
+          "p99": 1.0438984027132392
+        },
+        "query.list_task_runs": {
+          "count": 61.0,
+          "p50": 0.11217300198040903,
+          "p95": 0.21989000379107893,
+          "p99": 0.27991259994450957
+        }
+      },
+      "process": {
+        "cpu_seconds_used": 0.21115518999999994,
+        "rss_bytes_start": 38522880.0,
+        "rss_bytes_end": 38526976.0,
+        "rss_bytes_delta": 4096.0
+      },
+      "sqlite": {
+        "db_bytes_before": 4096.0,
+        "db_bytes_after": 475136.0,
+        "db_bytes_growth": 471040.0,
+        "wal_bytes_before": 852872.0,
+        "wal_bytes_after": 4136512.0,
+        "wal_bytes_growth": 3283640.0,
+        "bytes_per_write_op": 222.18867924528303
+      }
+    },
+    {
+      "recipe": "micro_chain_threadpool_100",
+      "iteration": 1,
+      "warmup": false,
+      "seed": 20260611,
+      "wall_clock_seconds": 0.32170271599898115,
+      "counts": {
+        "flows_created": 1,
+        "tasks_created": 100,
+        "flow_transitions": 0,
+        "task_events_recorded": 0,
+        "read_queries": 0,
+        "rust_fsm_active": 1
+      },
+      "throughput": {
+        "flows_per_sec": 3.108459923612106,
+        "tasks_per_sec": 310.8459923612106,
+        "transitions_per_sec": 0.0,
+        "task_events_per_sec": 0.0
+      },
+      "latency_ms": {
+        "decorator_chain_micro.invocation_ms": {
+          "count": 1.0,
+          "p50": 321.7007450002711,
+          "p95": 321.7007450002711,
+          "p99": 321.7007450002711
+        }
+      },
+      "process": {
+        "cpu_seconds_used": 0.1685886649999997,
+        "rss_bytes_start": 41877504.0,
+        "rss_bytes_end": 41877504.0,
+        "rss_bytes_delta": 0.0
+      },
+      "sqlite": {
+        "db_bytes_before": 4096.0,
+        "db_bytes_after": 495616.0,
+        "db_bytes_growth": 491520.0,
+        "wal_bytes_before": 650992.0,
+        "wal_bytes_after": 4140632.0,
+        "wal_bytes_growth": 3489640.0,
+        "bytes_per_write_op": 0.0,
+        "notes": 2.0
+      }
+    },
+    {
+      "recipe": "micro_chain_threadpool_100",
+      "iteration": 1,
+      "warmup": true,
+      "seed": 20261610,
+      "wall_clock_seconds": 0.3184330759977456,
+      "counts": {
+        "flows_created": 1,
+        "tasks_created": 100,
+        "flow_transitions": 0,
+        "task_events_recorded": 0,
+        "read_queries": 0,
+        "rust_fsm_active": 1
+      },
+      "throughput": {
+        "flows_per_sec": 3.14037728922067,
+        "tasks_per_sec": 314.037728922067,
+        "transitions_per_sec": 0.0,
+        "task_events_per_sec": 0.0
+      },
+      "latency_ms": {
+        "decorator_chain_micro.invocation_ms": {
+          "count": 1.0,
+          "p50": 318.43109100009315,
+          "p95": 318.43109100009315,
+          "p99": 318.43109100009315
+        }
+      },
+      "process": {
+        "cpu_seconds_used": 0.17028441499999936,
+        "rss_bytes_start": 41877504.0,
+        "rss_bytes_end": 41877504.0,
+        "rss_bytes_delta": 0.0
+      },
+      "sqlite": {
+        "db_bytes_before": 4096.0,
+        "db_bytes_after": 499712.0,
+        "db_bytes_growth": 495616.0,
+        "wal_bytes_before": 650992.0,
+        "wal_bytes_after": 4173592.0,
+        "wal_bytes_growth": 3522600.0,
+        "bytes_per_write_op": 0.0,
+        "notes": 2.0
+      }
+    },
+    {
+      "recipe": "micro_chain_threadpool_100",
+      "iteration": 2,
+      "warmup": false,
+      "seed": 20260612,
+      "wall_clock_seconds": 0.2929401470028097,
+      "counts": {
+        "flows_created": 1,
+        "tasks_created": 100,
+        "flow_transitions": 0,
+        "task_events_recorded": 0,
+        "read_queries": 0,
+        "rust_fsm_active": 1
+      },
+      "throughput": {
+        "flows_per_sec": 3.4136666149430472,
+        "tasks_per_sec": 341.3666614943047,
+        "transitions_per_sec": 0.0,
+        "task_events_per_sec": 0.0
+      },
+      "latency_ms": {
+        "decorator_chain_micro.invocation_ms": {
+          "count": 1.0,
+          "p50": 292.938155005686,
+          "p95": 292.938155005686,
+          "p99": 292.938155005686
+        }
+      },
+      "process": {
+        "cpu_seconds_used": 0.1586031590000001,
+        "rss_bytes_start": 41877504.0,
+        "rss_bytes_end": 41877504.0,
+        "rss_bytes_delta": 0.0
+      },
+      "sqlite": {
+        "db_bytes_before": 4096.0,
+        "db_bytes_after": 495616.0,
+        "db_bytes_growth": 491520.0,
+        "wal_bytes_before": 650992.0,
+        "wal_bytes_after": 4140632.0,
+        "wal_bytes_growth": 3489640.0,
+        "bytes_per_write_op": 0.0,
+        "notes": 2.0
+      }
+    },
+    {
+      "recipe": "micro_chain_threadpool_100",
+      "iteration": 2,
+      "warmup": true,
+      "seed": 20262610,
+      "wall_clock_seconds": 0.3351597799992305,
+      "counts": {
+        "flows_created": 1,
+        "tasks_created": 100,
+        "flow_transitions": 0,
+        "task_events_recorded": 0,
+        "read_queries": 0,
+        "rust_fsm_active": 1
+      },
+      "throughput": {
+        "flows_per_sec": 2.9836515586753753,
+        "tasks_per_sec": 298.3651558675375,
+        "transitions_per_sec": 0.0,
+        "task_events_per_sec": 0.0
+      },
+      "latency_ms": {
+        "decorator_chain_micro.invocation_ms": {
+          "count": 1.0,
+          "p50": 335.1578609945136,
+          "p95": 335.1578609945136,
+          "p99": 335.1578609945136
+        }
+      },
+      "process": {
+        "cpu_seconds_used": 0.1852388730000003,
+        "rss_bytes_start": 41877504.0,
+        "rss_bytes_end": 41877504.0,
+        "rss_bytes_delta": 0.0
+      },
+      "sqlite": {
+        "db_bytes_before": 4096.0,
+        "db_bytes_after": 495616.0,
+        "db_bytes_growth": 491520.0,
+        "wal_bytes_before": 650992.0,
+        "wal_bytes_after": 4140632.0,
+        "wal_bytes_growth": 3489640.0,
+        "bytes_per_write_op": 0.0,
+        "notes": 2.0
+      }
+    },
+    {
+      "recipe": "micro_chain_threadpool_100",
+      "iteration": 3,
+      "warmup": false,
+      "seed": 20260613,
+      "wall_clock_seconds": 0.33003907399688615,
+      "counts": {
+        "flows_created": 1,
+        "tasks_created": 100,
+        "flow_transitions": 0,
+        "task_events_recorded": 0,
+        "read_queries": 0,
+        "rust_fsm_active": 1
+      },
+      "throughput": {
+        "flows_per_sec": 3.0299442665671603,
+        "tasks_per_sec": 302.99442665671603,
+        "transitions_per_sec": 0.0,
+        "task_events_per_sec": 0.0
+      },
+      "latency_ms": {
+        "decorator_chain_micro.invocation_ms": {
+          "count": 1.0,
+          "p50": 330.03726699826075,
+          "p95": 330.03726699826075,
+          "p99": 330.03726699826075
+        }
+      },
+      "process": {
+        "cpu_seconds_used": 0.16915002,
+        "rss_bytes_start": 41877504.0,
+        "rss_bytes_end": 41877504.0,
+        "rss_bytes_delta": 0.0
+      },
+      "sqlite": {
+        "db_bytes_before": 4096.0,
+        "db_bytes_after": 499712.0,
+        "db_bytes_growth": 495616.0,
+        "wal_bytes_before": 650992.0,
+        "wal_bytes_after": 4140632.0,
+        "wal_bytes_growth": 3489640.0,
+        "bytes_per_write_op": 0.0,
+        "notes": 2.0
+      }
+    },
+    {
+      "recipe": "micro_chain_threadpool_100",
+      "iteration": 4,
+      "warmup": false,
+      "seed": 20260614,
+      "wall_clock_seconds": 0.28956016399752116,
+      "counts": {
+        "flows_created": 1,
+        "tasks_created": 100,
+        "flow_transitions": 0,
+        "task_events_recorded": 0,
+        "read_queries": 0,
+        "rust_fsm_active": 1
+      },
+      "throughput": {
+        "flows_per_sec": 3.4535137230014854,
+        "tasks_per_sec": 345.35137230014857,
+        "transitions_per_sec": 0.0,
+        "task_events_per_sec": 0.0
+      },
+      "latency_ms": {
+        "decorator_chain_micro.invocation_ms": {
+          "count": 1.0,
+          "p50": 289.5582679993822,
+          "p95": 289.5582679993822,
+          "p99": 289.5582679993822
+        }
+      },
+      "process": {
+        "cpu_seconds_used": 0.1473366099999991,
+        "rss_bytes_start": 41877504.0,
+        "rss_bytes_end": 41877504.0,
+        "rss_bytes_delta": 0.0
+      },
+      "sqlite": {
+        "db_bytes_before": 4096.0,
+        "db_bytes_after": 495616.0,
+        "db_bytes_growth": 491520.0,
+        "wal_bytes_before": 650992.0,
+        "wal_bytes_after": 4128272.0,
+        "wal_bytes_growth": 3477280.0,
+        "bytes_per_write_op": 0.0,
+        "notes": 2.0
+      }
+    },
+    {
+      "recipe": "micro_chain_threadpool_100",
+      "iteration": 5,
+      "warmup": false,
+      "seed": 20260615,
+      "wall_clock_seconds": 0.34410330499667907,
+      "counts": {
+        "flows_created": 1,
+        "tasks_created": 100,
+        "flow_transitions": 0,
+        "task_events_recorded": 0,
+        "read_queries": 0,
+        "rust_fsm_active": 1
+      },
+      "throughput": {
+        "flows_per_sec": 2.906104025968745,
+        "tasks_per_sec": 290.6104025968745,
+        "transitions_per_sec": 0.0,
+        "task_events_per_sec": 0.0
+      },
+      "latency_ms": {
+        "decorator_chain_micro.invocation_ms": {
+          "count": 1.0,
+          "p50": 344.1013409974403,
+          "p95": 344.1013409974403,
+          "p99": 344.1013409974403
+        }
+      },
+      "process": {
+        "cpu_seconds_used": 0.18752081100000062,
+        "rss_bytes_start": 41877504.0,
+        "rss_bytes_end": 41877504.0,
+        "rss_bytes_delta": 0.0
+      },
+      "sqlite": {
+        "db_bytes_before": 4096.0,
+        "db_bytes_after": 499712.0,
+        "db_bytes_growth": 495616.0,
+        "wal_bytes_before": 650992.0,
+        "wal_bytes_after": 4194192.0,
+        "wal_bytes_growth": 3543200.0,
+        "bytes_per_write_op": 0.0,
+        "notes": 2.0
+      }
+    },
+    {
+      "recipe": "micro_map_threadpool_500",
+      "iteration": 1,
+      "warmup": false,
+      "seed": 20261340,
+      "wall_clock_seconds": 1.4828027990006376,
+      "counts": {
+        "flows_created": 1,
+        "tasks_created": 500,
+        "flow_transitions": 0,
+        "task_events_recorded": 0,
+        "read_queries": 0,
+        "rust_fsm_active": 1
+      },
+      "throughput": {
+        "flows_per_sec": 0.6743985111668042,
+        "tasks_per_sec": 337.1992555834021,
+        "transitions_per_sec": 0.0,
+        "task_events_per_sec": 0.0
+      },
+      "latency_ms": {
+        "decorator_map_micro.invocation_ms": {
+          "count": 1.0,
+          "p50": 1482.8003859947785,
+          "p95": 1482.8003859947785,
+          "p99": 1482.8003859947785
+        }
+      },
+      "process": {
+        "cpu_seconds_used": 0.6809470819999994,
+        "rss_bytes_start": 41701376.0,
+        "rss_bytes_end": 41762816.0,
+        "rss_bytes_delta": 61440.0
+      },
+      "sqlite": {
+        "db_bytes_before": 4096.0,
+        "db_bytes_after": 1937408.0,
+        "db_bytes_growth": 1933312.0,
+        "wal_bytes_before": 650992.0,
+        "wal_bytes_after": 4190072.0,
+        "wal_bytes_growth": 3539080.0,
+        "bytes_per_write_op": 0.0,
+        "notes": 2.0
+      }
+    },
+    {
+      "recipe": "micro_map_threadpool_500",
+      "iteration": 1,
+      "warmup": true,
+      "seed": 20262339,
+      "wall_clock_seconds": 1.3631222960029845,
+      "counts": {
+        "flows_created": 1,
+        "tasks_created": 500,
+        "flow_transitions": 0,
+        "task_events_recorded": 0,
+        "read_queries": 0,
+        "rust_fsm_active": 1
+      },
+      "throughput": {
+        "flows_per_sec": 0.7336098917406385,
+        "tasks_per_sec": 366.8049458703192,
+        "transitions_per_sec": 0.0,
+        "task_events_per_sec": 0.0
+      },
+      "latency_ms": {
+        "decorator_map_micro.invocation_ms": {
+          "count": 1.0,
+          "p50": 1363.1173250032589,
+          "p95": 1363.1173250032589,
+          "p99": 1363.1173250032589
+        }
+      },
+      "process": {
+        "cpu_seconds_used": 0.672216535,
+        "rss_bytes_start": 38526976.0,
+        "rss_bytes_end": 41562112.0,
+        "rss_bytes_delta": 3035136.0
+      },
+      "sqlite": {
+        "db_bytes_before": 4096.0,
+        "db_bytes_after": 1933312.0,
+        "db_bytes_growth": 1929216.0,
+        "wal_bytes_before": 650992.0,
+        "wal_bytes_after": 4181832.0,
+        "wal_bytes_growth": 3530840.0,
+        "bytes_per_write_op": 0.0,
+        "notes": 2.0
+      }
+    },
+    {
+      "recipe": "micro_map_threadpool_500",
+      "iteration": 2,
+      "warmup": false,
+      "seed": 20261341,
+      "wall_clock_seconds": 1.4784026859997539,
+      "counts": {
+        "flows_created": 1,
+        "tasks_created": 500,
+        "flow_transitions": 0,
+        "task_events_recorded": 0,
+        "read_queries": 0,
+        "rust_fsm_active": 1
+      },
+      "throughput": {
+        "flows_per_sec": 0.6764056974935491,
+        "tasks_per_sec": 338.2028487467746,
+        "transitions_per_sec": 0.0,
+        "task_events_per_sec": 0.0
+      },
+      "latency_ms": {
+        "decorator_map_micro.invocation_ms": {
+          "count": 1.0,
+          "p50": 1478.4001439984422,
+          "p95": 1478.4001439984422,
+          "p99": 1478.4001439984422
+        }
+      },
+      "process": {
+        "cpu_seconds_used": 0.6264776049999998,
+        "rss_bytes_start": 41762816.0,
+        "rss_bytes_end": 41762816.0,
+        "rss_bytes_delta": 0.0
+      },
+      "sqlite": {
+        "db_bytes_before": 4096.0,
+        "db_bytes_after": 1937408.0,
+        "db_bytes_growth": 1933312.0,
+        "wal_bytes_before": 650992.0,
+        "wal_bytes_after": 4194192.0,
+        "wal_bytes_growth": 3543200.0,
+        "bytes_per_write_op": 0.0,
+        "notes": 2.0
+      }
+    },
+    {
+      "recipe": "micro_map_threadpool_500",
+      "iteration": 2,
+      "warmup": true,
+      "seed": 20263339,
+      "wall_clock_seconds": 1.3846590840039426,
+      "counts": {
+        "flows_created": 1,
+        "tasks_created": 500,
+        "flow_transitions": 0,
+        "task_events_recorded": 0,
+        "read_queries": 0,
+        "rust_fsm_active": 1
+      },
+      "throughput": {
+        "flows_per_sec": 0.7221994291247164,
+        "tasks_per_sec": 361.0997145623582,
+        "transitions_per_sec": 0.0,
+        "task_events_per_sec": 0.0
+      },
+      "latency_ms": {
+        "decorator_map_micro.invocation_ms": {
+          "count": 1.0,
+          "p50": 1384.6545120031806,
+          "p95": 1384.6545120031806,
+          "p99": 1384.6545120031806
+        }
+      },
+      "process": {
+        "cpu_seconds_used": 0.649986733,
+        "rss_bytes_start": 41562112.0,
+        "rss_bytes_end": 41701376.0,
+        "rss_bytes_delta": 139264.0
+      },
+      "sqlite": {
+        "db_bytes_before": 4096.0,
+        "db_bytes_after": 1925120.0,
+        "db_bytes_growth": 1921024.0,
+        "wal_bytes_before": 650992.0,
+        "wal_bytes_after": 4214792.0,
+        "wal_bytes_growth": 3563800.0,
+        "bytes_per_write_op": 0.0,
+        "notes": 2.0
+      }
+    },
+    {
+      "recipe": "micro_map_threadpool_500",
+      "iteration": 3,
+      "warmup": false,
+      "seed": 20261342,
+      "wall_clock_seconds": 1.3021408960048575,
+      "counts": {
+        "flows_created": 1,
+        "tasks_created": 500,
+        "flow_transitions": 0,
+        "task_events_recorded": 0,
+        "read_queries": 0,
+        "rust_fsm_active": 1
+      },
+      "throughput": {
+        "flows_per_sec": 0.7679660496557122,
+        "tasks_per_sec": 383.9830248278561,
+        "transitions_per_sec": 0.0,
+        "task_events_per_sec": 0.0
+      },
+      "latency_ms": {
+        "decorator_map_micro.invocation_ms": {
+          "count": 1.0,
+          "p50": 1302.1384489984484,
+          "p95": 1302.1384489984484,
+          "p99": 1302.1384489984484
+        }
+      },
+      "process": {
+        "cpu_seconds_used": 0.6489172850000005,
+        "rss_bytes_start": 41762816.0,
+        "rss_bytes_end": 41877504.0,
+        "rss_bytes_delta": 114688.0
+      },
+      "sqlite": {
+        "db_bytes_before": 4096.0,
+        "db_bytes_after": 1941504.0,
+        "db_bytes_growth": 1937408.0,
+        "wal_bytes_before": 650992.0,
+        "wal_bytes_after": 4206552.0,
+        "wal_bytes_growth": 3555560.0,
+        "bytes_per_write_op": 0.0,
+        "notes": 2.0
+      }
+    },
+    {
+      "recipe": "micro_map_threadpool_500",
+      "iteration": 4,
+      "warmup": false,
+      "seed": 20261343,
+      "wall_clock_seconds": 1.397210143994016,
+      "counts": {
+        "flows_created": 1,
+        "tasks_created": 500,
+        "flow_transitions": 0,
+        "task_events_recorded": 0,
+        "read_queries": 0,
+        "rust_fsm_active": 1
+      },
+      "throughput": {
+        "flows_per_sec": 0.7157119523491541,
+        "tasks_per_sec": 357.85597617457705,
+        "transitions_per_sec": 0.0,
+        "task_events_per_sec": 0.0
+      },
+      "latency_ms": {
+        "decorator_map_micro.invocation_ms": {
+          "count": 1.0,
+          "p50": 1397.1683740019216,
+          "p95": 1397.1683740019216,
+          "p99": 1397.1683740019216
+        }
+      },
+      "process": {
+        "cpu_seconds_used": 0.6851123240000003,
+        "rss_bytes_start": 41877504.0,
+        "rss_bytes_end": 41877504.0,
+        "rss_bytes_delta": 0.0
+      },
+      "sqlite": {
+        "db_bytes_before": 4096.0,
+        "db_bytes_after": 1937408.0,
+        "db_bytes_growth": 1933312.0,
+        "wal_bytes_before": 650992.0,
+        "wal_bytes_after": 4202432.0,
+        "wal_bytes_growth": 3551440.0,
+        "bytes_per_write_op": 0.0,
+        "notes": 2.0
+      }
+    },
+    {
+      "recipe": "micro_map_threadpool_500",
+      "iteration": 5,
+      "warmup": false,
+      "seed": 20261344,
+      "wall_clock_seconds": 1.3147469449977507,
+      "counts": {
+        "flows_created": 1,
+        "tasks_created": 500,
+        "flow_transitions": 0,
+        "task_events_recorded": 0,
+        "read_queries": 0,
+        "rust_fsm_active": 1
+      },
+      "throughput": {
+        "flows_per_sec": 0.7606026420557386,
+        "tasks_per_sec": 380.3013210278693,
+        "transitions_per_sec": 0.0,
+        "task_events_per_sec": 0.0
+      },
+      "latency_ms": {
+        "decorator_map_micro.invocation_ms": {
+          "count": 1.0,
+          "p50": 1314.7441350010922,
+          "p95": 1314.7441350010922,
+          "p99": 1314.7441350010922
+        }
+      },
+      "process": {
+        "cpu_seconds_used": 0.6416619049999994,
+        "rss_bytes_start": 41877504.0,
+        "rss_bytes_end": 41877504.0,
+        "rss_bytes_delta": 0.0
+      },
+      "sqlite": {
+        "db_bytes_before": 4096.0,
+        "db_bytes_after": 1941504.0,
+        "db_bytes_growth": 1937408.0,
+        "wal_bytes_before": 650992.0,
+        "wal_bytes_after": 4206552.0,
+        "wal_bytes_growth": 3555560.0,
+        "bytes_per_write_op": 0.0,
+        "notes": 2.0
+      }
+    },
+    {
+      "recipe": "micro_submit_threadpool_wide",
+      "iteration": 1,
+      "warmup": false,
+      "seed": 20261232,
+      "wall_clock_seconds": 3.3803895599994576,
+      "counts": {
+        "flows_created": 10,
+        "tasks_created": 1000,
+        "flow_transitions": 0,
+        "task_events_recorded": 0,
+        "read_queries": 0,
+        "rust_fsm_active": 1
+      },
+      "throughput": {
+        "flows_per_sec": 2.958238931492146,
+        "tasks_per_sec": 295.8238931492146,
+        "transitions_per_sec": 0.0,
+        "task_events_per_sec": 0.0
+      },
+      "latency_ms": {
+        "decorator_submit_micro.invocation_ms": {
+          "count": 10.0,
+          "p50": 332.0555405007326,
+          "p95": 368.69822799926624,
+          "p99": 371.9129703985527
+        }
+      },
+      "process": {
+        "cpu_seconds_used": 2.144293286,
+        "rss_bytes_start": 41947136.0,
+        "rss_bytes_end": 43388928.0,
+        "rss_bytes_delta": 1441792.0
+      },
+      "sqlite": {
+        "db_bytes_before": 4096.0,
+        "db_bytes_after": 3891200.0,
+        "db_bytes_growth": 3887104.0,
+        "wal_bytes_before": 650992.0,
+        "wal_bytes_after": 4194192.0,
+        "wal_bytes_growth": 3543200.0,
+        "bytes_per_write_op": 0.0,
+        "notes": 2.0
+      }
+    },
+    {
+      "recipe": "micro_submit_threadpool_wide",
+      "iteration": 1,
+      "warmup": true,
+      "seed": 20262231,
+      "wall_clock_seconds": 0.627159224000934,
+      "counts": {
+        "flows_created": 2,
+        "tasks_created": 200,
+        "flow_transitions": 0,
+        "task_events_recorded": 0,
+        "read_queries": 0,
+        "rust_fsm_active": 1
+      },
+      "throughput": {
+        "flows_per_sec": 3.1889828347593934,
+        "tasks_per_sec": 318.8982834759393,
+        "transitions_per_sec": 0.0,
+        "task_events_per_sec": 0.0
+      },
+      "latency_ms": {
+        "decorator_submit_micro.invocation_ms": {
+          "count": 2.0,
+          "p50": 313.5360149972257,
+          "p95": 319.2170228991017,
+          "p99": 319.7220013792685
+        }
+      },
+      "process": {
+        "cpu_seconds_used": 0.5694760520000006,
+        "rss_bytes_start": 41877504.0,
+        "rss_bytes_end": 41947136.0,
+        "rss_bytes_delta": 69632.0
+      },
+      "sqlite": {
+        "db_bytes_before": 4096.0,
+        "db_bytes_after": 1224704.0,
+        "db_bytes_growth": 1220608.0,
+        "wal_bytes_before": 650992.0,
+        "wal_bytes_after": 4206552.0,
+        "wal_bytes_growth": 3555560.0,
+        "bytes_per_write_op": 0.0,
+        "notes": 2.0
+      }
+    },
+    {
+      "recipe": "micro_submit_threadpool_wide",
+      "iteration": 2,
+      "warmup": false,
+      "seed": 20261233,
+      "wall_clock_seconds": 3.4038000869986718,
+      "counts": {
+        "flows_created": 10,
+        "tasks_created": 1000,
+        "flow_transitions": 0,
+        "task_events_recorded": 0,
+        "read_queries": 0,
+        "rust_fsm_active": 1
+      },
+      "throughput": {
+        "flows_per_sec": 2.937892868090729,
+        "tasks_per_sec": 293.7892868090729,
+        "transitions_per_sec": 0.0,
+        "task_events_per_sec": 0.0
+      },
+      "latency_ms": {
+        "decorator_submit_micro.invocation_ms": {
+          "count": 10.0,
+          "p50": 328.30178099902696,
+          "p95": 387.7846158033208,
+          "p99": 393.1346103615215
+        }
+      },
+      "process": {
+        "cpu_seconds_used": 2.175136407,
+        "rss_bytes_start": 43388928.0,
+        "rss_bytes_end": 43388928.0,
+        "rss_bytes_delta": 0.0
+      },
+      "sqlite": {
+        "db_bytes_before": 4096.0,
+        "db_bytes_after": 3903488.0,
+        "db_bytes_growth": 3899392.0,
+        "wal_bytes_before": 650992.0,
+        "wal_bytes_after": 4194192.0,
+        "wal_bytes_growth": 3543200.0,
+        "bytes_per_write_op": 0.0,
+        "notes": 2.0
+      }
+    },
+    {
+      "recipe": "micro_submit_threadpool_wide",
+      "iteration": 2,
+      "warmup": true,
+      "seed": 20263231,
+      "wall_clock_seconds": 0.6380993350030622,
+      "counts": {
+        "flows_created": 2,
+        "tasks_created": 200,
+        "flow_transitions": 0,
+        "task_events_recorded": 0,
+        "read_queries": 0,
+        "rust_fsm_active": 1
+      },
+      "throughput": {
+        "flows_per_sec": 3.1343082342977246,
+        "tasks_per_sec": 313.4308234297725,
+        "transitions_per_sec": 0.0,
+        "task_events_per_sec": 0.0
+      },
+      "latency_ms": {
+        "decorator_submit_micro.invocation_ms": {
+          "count": 2.0,
+          "p50": 319.0466185005789,
+          "p95": 328.7653670497093,
+          "p99": 329.629255809632
+        }
+      },
+      "process": {
+        "cpu_seconds_used": 0.5269802870000007,
+        "rss_bytes_start": 41947136.0,
+        "rss_bytes_end": 41947136.0,
+        "rss_bytes_delta": 0.0
+      },
+      "sqlite": {
+        "db_bytes_before": 4096.0,
+        "db_bytes_after": 1208320.0,
+        "db_bytes_growth": 1204224.0,
+        "wal_bytes_before": 650992.0,
+        "wal_bytes_after": 4185952.0,
+        "wal_bytes_growth": 3534960.0,
+        "bytes_per_write_op": 0.0,
+        "notes": 2.0
+      }
+    },
+    {
+      "recipe": "micro_submit_threadpool_wide",
+      "iteration": 3,
+      "warmup": false,
+      "seed": 20261234,
+      "wall_clock_seconds": 3.288784582997323,
+      "counts": {
+        "flows_created": 10,
+        "tasks_created": 1000,
+        "flow_transitions": 0,
+        "task_events_recorded": 0,
+        "read_queries": 0,
+        "rust_fsm_active": 1
+      },
+      "throughput": {
+        "flows_per_sec": 3.0406369732146543,
+        "tasks_per_sec": 304.06369732146544,
+        "transitions_per_sec": 0.0,
+        "task_events_per_sec": 0.0
+      },
+      "latency_ms": {
+        "decorator_submit_micro.invocation_ms": {
+          "count": 10.0,
+          "p50": 318.98923899643705,
+          "p95": 364.8993906474061,
+          "p99": 378.2725709274382
+        }
+      },
+      "process": {
+        "cpu_seconds_used": 2.002215905,
+        "rss_bytes_start": 43388928.0,
+        "rss_bytes_end": 43540480.0,
+        "rss_bytes_delta": 151552.0
+      },
+      "sqlite": {
+        "db_bytes_before": 4096.0,
+        "db_bytes_after": 3878912.0,
+        "db_bytes_growth": 3874816.0,
+        "wal_bytes_before": 650992.0,
+        "wal_bytes_after": 4227152.0,
+        "wal_bytes_growth": 3576160.0,
+        "bytes_per_write_op": 0.0,
+        "notes": 2.0
+      }
+    },
+    {
+      "recipe": "micro_submit_threadpool_wide",
+      "iteration": 4,
+      "warmup": false,
+      "seed": 20261235,
+      "wall_clock_seconds": 3.308064820994332,
+      "counts": {
+        "flows_created": 10,
+        "tasks_created": 1000,
+        "flow_transitions": 0,
+        "task_events_recorded": 0,
+        "read_queries": 0,
+        "rust_fsm_active": 1
+      },
+      "throughput": {
+        "flows_per_sec": 3.0229153723155338,
+        "tasks_per_sec": 302.2915372315534,
+        "transitions_per_sec": 0.0,
+        "task_events_per_sec": 0.0
+      },
+      "latency_ms": {
+        "decorator_submit_micro.invocation_ms": {
+          "count": 10.0,
+          "p50": 315.53082650134456,
+          "p95": 365.88484494750446,
+          "p99": 366.2153857888916
+        }
+      },
+      "process": {
+        "cpu_seconds_used": 2.0569363649999985,
+        "rss_bytes_start": 43540480.0,
+        "rss_bytes_end": 43540480.0,
+        "rss_bytes_delta": 0.0
+      },
+      "sqlite": {
+        "db_bytes_before": 4096.0,
+        "db_bytes_after": 3858432.0,
+        "db_bytes_growth": 3854336.0,
+        "wal_bytes_before": 650992.0,
+        "wal_bytes_after": 4202432.0,
+        "wal_bytes_growth": 3551440.0,
+        "bytes_per_write_op": 0.0,
+        "notes": 2.0
+      }
+    },
+    {
+      "recipe": "micro_submit_threadpool_wide",
+      "iteration": 5,
+      "warmup": false,
+      "seed": 20261236,
+      "wall_clock_seconds": 3.1237664059954113,
+      "counts": {
+        "flows_created": 10,
+        "tasks_created": 1000,
+        "flow_transitions": 0,
+        "task_events_recorded": 0,
+        "read_queries": 0,
+        "rust_fsm_active": 1
+      },
+      "throughput": {
+        "flows_per_sec": 3.2012636991060237,
+        "tasks_per_sec": 320.12636991060236,
+        "transitions_per_sec": 0.0,
+        "task_events_per_sec": 0.0
+      },
+      "latency_ms": {
+        "decorator_submit_micro.invocation_ms": {
+          "count": 10.0,
+          "p50": 306.3349779986311,
+          "p95": 345.9652682515298,
+          "p99": 361.1902712526353
+        }
+      },
+      "process": {
+        "cpu_seconds_used": 1.9936888170000024,
+        "rss_bytes_start": 43540480.0,
+        "rss_bytes_end": 43540480.0,
+        "rss_bytes_delta": 0.0
+      },
+      "sqlite": {
+        "db_bytes_before": 4096.0,
+        "db_bytes_after": 3874816.0,
+        "db_bytes_growth": 3870720.0,
+        "wal_bytes_before": 650992.0,
+        "wal_bytes_after": 4210672.0,
+        "wal_bytes_growth": 3559680.0,
+        "bytes_per_write_op": 0.0,
+        "notes": 2.0
+      }
+    },
+    {
+      "recipe": "small_narrow_few_write_cold",
+      "iteration": 1,
+      "warmup": false,
+      "seed": 20260829,
+      "wall_clock_seconds": 0.04728848599916091,
+      "counts": {
+        "flows_created": 10,
+        "tasks_created": 40,
+        "flow_transitions": 30,
+        "task_events_recorded": 40,
+        "read_queries": 5
+      },
+      "throughput": {
+        "flows_per_sec": 211.46796706871606,
+        "tasks_per_sec": 845.8718682748643,
+        "transitions_per_sec": 634.4039012061481,
+        "task_events_per_sec": 845.8718682748643
+      },
+      "latency_ms": {
+        "create_flow": {
+          "count": 10.0,
+          "p50": 1.6831639986776281,
+          "p95": 2.3299337499338435,
+          "p99": 2.393929148456664
+        },
+        "set_flow_state": {
+          "count": 10.0,
+          "p50": 0.7836480035621207,
+          "p95": 0.9122997984377434,
+          "p99": 0.926151157982531
+        },
+        "create_task": {
+          "count": 40.0,
+          "p50": 0.45853200208512135,
+          "p95": 0.6279592005739687,
+          "p99": 0.7057304216868943
+        },
+        "record_task_event": {
+          "count": 40.0,
+          "p50": 0.026057499781018123,
+          "p95": 0.03398839871806558,
+          "p99": 0.06317981977190357
+        },
+        "query.list_task_runs": {
+          "count": 3.0,
+          "p50": 0.08502700075041503,
+          "p95": 0.32963079647743143,
+          "p99": 0.35137335609761067
+        },
+        "query.get_flow_run_detail": {
+          "count": 1.0,
+          "p50": 0.24009499611565843,
+          "p95": 0.24009499611565843,
+          "p99": 0.24009499611565843
+        },
+        "query.list_flow_runs": {
+          "count": 2.0,
+          "p50": 0.3005260005011223,
+          "p95": 0.3335947039886378,
+          "p99": 0.33653414429863915
+        }
+      },
+      "process": {
+        "cpu_seconds_used": 0.026994073000000007,
+        "rss_bytes_start": 34820096.0,
+        "rss_bytes_end": 34951168.0,
+        "rss_bytes_delta": 131072.0
+      },
+      "sqlite": {
+        "db_bytes_before": 4096.0,
+        "db_bytes_after": 4096.0,
+        "db_bytes_growth": 0.0,
+        "wal_bytes_before": 650992.0,
+        "wal_bytes_after": 2665672.0,
+        "wal_bytes_growth": 2014680.0,
+        "bytes_per_write_op": 0.0
+      }
+    },
+    {
+      "recipe": "small_narrow_few_write_cold",
+      "iteration": 1,
+      "warmup": true,
+      "seed": 20261828,
+      "wall_clock_seconds": 0.05421971500618383,
+      "counts": {
+        "flows_created": 10,
+        "tasks_created": 40,
+        "flow_transitions": 30,
+        "task_events_recorded": 40,
+        "read_queries": 5
+      },
+      "throughput": {
+        "flows_per_sec": 184.43475770500612,
+        "tasks_per_sec": 737.7390308200245,
+        "transitions_per_sec": 553.3042731150184,
+        "task_events_per_sec": 737.7390308200245
+      },
+      "latency_ms": {
+        "create_flow": {
+          "count": 10.0,
+          "p50": 1.9628494992502965,
+          "p95": 2.7403299980505835,
+          "p99": 2.9201211976760533
+        },
+        "set_flow_state": {
+          "count": 10.0,
+          "p50": 0.8412235038122162,
+          "p95": 0.8936250498663867,
+          "p99": 0.8950978104985552
+        },
+        "create_task": {
+          "count": 40.0,
+          "p50": 0.5569185013882816,
+          "p95": 0.714097900345223,
+          "p99": 0.9316079678683309
+        },
+        "record_task_event": {
+          "count": 40.0,
+          "p50": 0.027784502890426666,
+          "p95": 0.03495485107123386,
+          "p99": 0.050363899281364866
+        },
+        "query.list_task_runs": {
+          "count": 3.0,
+          "p50": 0.08100300328806043,
+          "p95": 0.4090890026418492,
+          "p99": 0.4382522025844082
+        },
+        "query.get_flow_run_detail": {
+          "count": 2.0,
+          "p50": 0.167121001140913,
+          "p95": 0.24230700328189414,
+          "p99": 0.24899020347220358
+        },
+        "query.list_events": {
+          "count": 2.0,
+          "p50": 0.060681501054205,
+          "p95": 0.07749305150355212,
+          "p99": 0.07898741154349409
+        }
+      },
+      "process": {
+        "cpu_seconds_used": 0.025187919000000003,
+        "rss_bytes_start": 33824768.0,
+        "rss_bytes_end": 34557952.0,
+        "rss_bytes_delta": 733184.0
+      },
+      "sqlite": {
+        "db_bytes_before": 4096.0,
+        "db_bytes_after": 4096.0,
+        "db_bytes_growth": 0.0,
+        "wal_bytes_before": 650992.0,
+        "wal_bytes_after": 2665672.0,
+        "wal_bytes_growth": 2014680.0,
+        "bytes_per_write_op": 0.0
+      }
+    },
+    {
+      "recipe": "small_narrow_few_write_cold",
+      "iteration": 2,
+      "warmup": false,
+      "seed": 20260830,
+      "wall_clock_seconds": 0.044674570999632124,
+      "counts": {
+        "flows_created": 10,
+        "tasks_created": 40,
+        "flow_transitions": 30,
+        "task_events_recorded": 40,
+        "read_queries": 5
+      },
+      "throughput": {
+        "flows_per_sec": 223.84098551460843,
+        "tasks_per_sec": 895.3639420584337,
+        "transitions_per_sec": 671.5229565438253,
+        "task_events_per_sec": 895.3639420584337
+      },
+      "latency_ms": {
+        "create_flow": {
+          "count": 10.0,
+          "p50": 1.4942700036044698,
+          "p95": 2.070284853107296,
+          "p99": 2.263535372330807
+        },
+        "set_flow_state": {
+          "count": 10.0,
+          "p50": 0.6998539975029416,
+          "p95": 0.8512418025929946,
+          "p99": 0.8991851624159608
+        },
+        "create_task": {
+          "count": 40.0,
+          "p50": 0.43572399954427965,
+          "p95": 0.5638795515551465,
+          "p99": 0.8126952682505362
+        },
+        "record_task_event": {
+          "count": 40.0,
+          "p50": 0.02409400258329697,
+          "p95": 0.033338847060804255,
+          "p99": 0.05137833024491556
+        },
+        "query.list_flow_runs": {
+          "count": 3.0,
+          "p50": 0.3754639983526431,
+          "p95": 0.5718385982618202,
+          "p99": 0.589294118253747
+        },
+        "query.get_flow_run_detail": {
+          "count": 1.0,
+          "p50": 0.6692370006931014,
+          "p95": 0.6692370006931014,
+          "p99": 0.6692370006931014
+        },
+        "query.list_task_runs": {
+          "count": 2.0,
+          "p50": 0.11909650129382499,
+          "p95": 0.1550879514979897,
+          "p99": 0.15828719151613768
+        }
+      },
+      "process": {
+        "cpu_seconds_used": 0.023054142,
+        "rss_bytes_start": 35082240.0,
+        "rss_bytes_end": 35213312.0,
+        "rss_bytes_delta": 131072.0
+      },
+      "sqlite": {
+        "db_bytes_before": 4096.0,
+        "db_bytes_after": 4096.0,
+        "db_bytes_growth": 0.0,
+        "wal_bytes_before": 650992.0,
+        "wal_bytes_after": 2665672.0,
+        "wal_bytes_growth": 2014680.0,
+        "bytes_per_write_op": 0.0
+      }
+    },
+    {
+      "recipe": "small_narrow_few_write_cold",
+      "iteration": 2,
+      "warmup": true,
+      "seed": 20262828,
+      "wall_clock_seconds": 0.07709116300247842,
+      "counts": {
+        "flows_created": 10,
+        "tasks_created": 40,
+        "flow_transitions": 30,
+        "task_events_recorded": 40,
+        "read_queries": 5
+      },
+      "throughput": {
+        "flows_per_sec": 129.71655388930256,
+        "tasks_per_sec": 518.8662155572102,
+        "transitions_per_sec": 389.14966166790765,
+        "task_events_per_sec": 518.8662155572102
+      },
+      "latency_ms": {
+        "create_flow": {
+          "count": 10.0,
+          "p50": 2.507277502445504,
+          "p95": 5.305503600175143,
+          "p99": 5.6638807210401865
+        },
+        "set_flow_state": {
+          "count": 10.0,
+          "p50": 0.9636504983063787,
+          "p95": 2.3536675984360045,
+          "p99": 2.514361519642989
+        },
+        "create_task": {
+          "count": 40.0,
+          "p50": 0.5813774987473153,
+          "p95": 1.7788955443393206,
+          "p99": 2.252183663440519
+        },
+        "record_task_event": {
+          "count": 40.0,
+          "p50": 0.026786499802256003,
+          "p95": 0.050340047528152354,
+          "p99": 0.11985053672106005
+        },
+        "query.list_events": {
+          "count": 1.0,
+          "p50": 0.38704599865013734,
+          "p95": 0.38704599865013734,
+          "p99": 0.38704599865013734
+        },
+        "query.list_task_runs": {
+          "count": 1.0,
+          "p50": 0.11811299918917939,
+          "p95": 0.11811299918917939,
+          "p99": 0.11811299918917939
+        },
+        "query.list_flow_runs": {
+          "count": 3.0,
+          "p50": 0.2754789966274984,
+          "p95": 0.41418970431550406,
+          "p99": 0.42651954499888234
+        }
+      },
+      "process": {
+        "cpu_seconds_used": 0.03539171499999999,
+        "rss_bytes_start": 34557952.0,
+        "rss_bytes_end": 34820096.0,
+        "rss_bytes_delta": 262144.0
+      },
+      "sqlite": {
+        "db_bytes_before": 4096.0,
+        "db_bytes_after": 4096.0,
+        "db_bytes_growth": 0.0,
+        "wal_bytes_before": 650992.0,
+        "wal_bytes_after": 2665672.0,
+        "wal_bytes_growth": 2014680.0,
+        "bytes_per_write_op": 0.0
+      }
+    },
+    {
+      "recipe": "small_narrow_few_write_cold",
+      "iteration": 3,
+      "warmup": false,
+      "seed": 20260831,
+      "wall_clock_seconds": 0.05613582499790937,
+      "counts": {
+        "flows_created": 10,
+        "tasks_created": 40,
+        "flow_transitions": 30,
+        "task_events_recorded": 40,
+        "read_queries": 5
+      },
+      "throughput": {
+        "flows_per_sec": 178.13936110090881,
+        "tasks_per_sec": 712.5574444036353,
+        "transitions_per_sec": 534.4180833027264,
+        "task_events_per_sec": 712.5574444036353
+      },
+      "latency_ms": {
+        "create_flow": {
+          "count": 10.0,
+          "p50": 2.074921998428181,
+          "p95": 2.6325522012484726,
+          "p99": 2.660208840825362
+        },
+        "set_flow_state": {
+          "count": 10.0,
+          "p50": 0.802948503405787,
+          "p95": 1.0351501496188575,
+          "p99": 1.0407708312413888
+        },
+        "create_task": {
+          "count": 40.0,
+          "p50": 0.5632725042232778,
+          "p95": 0.8091499003057834,
+          "p99": 0.9380346098623704
+        },
+        "record_task_event": {
+          "count": 40.0,
+          "p50": 0.02690250039449893,
+          "p95": 0.034177504130639136,
+          "p99": 0.04853418155107647
+        },
+        "query.list_flow_runs": {
+          "count": 2.0,
+          "p50": 0.4586750001180917,
+          "p95": 0.5961274990113452,
+          "p99": 0.6083454989129677
+        },
+        "query.get_flow_run_detail": {
+          "count": 1.0,
+          "p50": 0.25713699869811535,
+          "p95": 0.25713699869811535,
+          "p99": 0.25713699869811535
+        },
+        "query.list_task_runs": {
+          "count": 2.0,
+          "p50": 0.08116949902614579,
+          "p95": 0.0960730467340909,
+          "p99": 0.09739780653035268
+        },
+        "query.list_events": {
+          "count": 1.0,
+          "p50": 0.05789299757452682,
+          "p95": 0.05789299757452682,
+          "p99": 0.05789299757452682
+        }
+      },
+      "process": {
+        "cpu_seconds_used": 0.028115979000000013,
+        "rss_bytes_start": 35344384.0,
+        "rss_bytes_end": 35475456.0,
+        "rss_bytes_delta": 131072.0
+      },
+      "sqlite": {
+        "db_bytes_before": 4096.0,
+        "db_bytes_after": 4096.0,
+        "db_bytes_growth": 0.0,
+        "wal_bytes_before": 650992.0,
+        "wal_bytes_after": 2665672.0,
+        "wal_bytes_growth": 2014680.0,
+        "bytes_per_write_op": 0.0
+      }
+    },
+    {
+      "recipe": "small_narrow_few_write_cold",
+      "iteration": 4,
+      "warmup": false,
+      "seed": 20260832,
+      "wall_clock_seconds": 0.07810274299845332,
+      "counts": {
+        "flows_created": 10,
+        "tasks_created": 40,
+        "flow_transitions": 30,
+        "task_events_recorded": 40,
+        "read_queries": 5
+      },
+      "throughput": {
+        "flows_per_sec": 128.03647626304277,
+        "tasks_per_sec": 512.1459050521711,
+        "transitions_per_sec": 384.10942878912834,
+        "task_events_per_sec": 512.1459050521711
+      },
+      "latency_ms": {
+        "create_flow": {
+          "count": 10.0,
+          "p50": 2.7964530017925426,
+          "p95": 3.1164802952844184,
+          "p99": 3.1609352536906954
+        },
+        "set_flow_state": {
+          "count": 10.0,
+          "p50": 1.135939503001282,
+          "p95": 1.199112253380008,
+          "p99": 1.2200984539231285
+        },
+        "create_task": {
+          "count": 40.0,
+          "p50": 0.8234925007855054,
+          "p95": 0.9430037993297447,
+          "p99": 1.803437411726918
+        },
+        "record_task_event": {
+          "count": 40.0,
+          "p50": 0.03229600042686798,
+          "p95": 0.058902248565573245,
+          "p99": 0.06056462356355041
+        },
+        "query.list_flow_runs": {
+          "count": 2.0,
+          "p50": 0.5373509993660264,
+          "p95": 0.7256984994455706,
+          "p99": 0.7424404994526412
+        },
+        "query.get_flow_run_detail": {
+          "count": 3.0,
+          "p50": 0.2299350016983226,
+          "p95": 0.3394146013306454,
+          "p99": 0.34914612129796296
+        },
+        "query.list_task_runs": {
+          "count": 3.0,
+          "p50": 0.102268997579813,
+          "p95": 0.11720900001819246,
+          "p99": 0.1185370002349373
+        }
+      },
+      "process": {
+        "cpu_seconds_used": 0.041522806999999995,
+        "rss_bytes_start": 35606528.0,
+        "rss_bytes_end": 35606528.0,
+        "rss_bytes_delta": 0.0
+      },
+      "sqlite": {
+        "db_bytes_before": 4096.0,
+        "db_bytes_after": 4096.0,
+        "db_bytes_growth": 0.0,
+        "wal_bytes_before": 650992.0,
+        "wal_bytes_after": 2665672.0,
+        "wal_bytes_growth": 2014680.0,
+        "bytes_per_write_op": 0.0
+      }
+    },
+    {
+      "recipe": "small_narrow_few_write_cold",
+      "iteration": 5,
+      "warmup": false,
+      "seed": 20260833,
+      "wall_clock_seconds": 0.07052408900199225,
+      "counts": {
+        "flows_created": 10,
+        "tasks_created": 40,
+        "flow_transitions": 30,
+        "task_events_recorded": 40,
+        "read_queries": 5
+      },
+      "throughput": {
+        "flows_per_sec": 141.79552180698863,
+        "tasks_per_sec": 567.1820872279545,
+        "transitions_per_sec": 425.3865654209659,
+        "task_events_per_sec": 567.1820872279545
+      },
+      "latency_ms": {
+        "create_flow": {
+          "count": 10.0,
+          "p50": 2.7446915009932127,
+          "p95": 2.8824509998230496,
+          "p99": 2.917968599431333
+        },
+        "set_flow_state": {
+          "count": 10.0,
+          "p50": 1.0890960002143402,
+          "p95": 1.1590788522880757,
+          "p99": 1.1667061720072525
+        },
+        "create_task": {
+          "count": 40.0,
+          "p50": 0.7815659992047586,
+          "p95": 0.894439503463218,
+          "p99": 1.0736810099479044
+        },
+        "record_task_event": {
+          "count": 40.0,
+          "p50": 0.031526498787570745,
+          "p95": 0.057026002104976214,
+          "p99": 0.06286474803346209
+        },
+        "query.list_events": {
+          "count": 1.0,
+          "p50": 0.32095600181492046,
+          "p95": 0.32095600181492046,
+          "p99": 0.32095600181492046
+        },
+        "query.list_task_runs": {
+          "count": 4.0,
+          "p50": 0.09098749796976335,
+          "p95": 0.13605229869426694,
+          "p99": 0.14091205892327707
+        },
+        "query.get_flow_run_detail": {
+          "count": 2.0,
+          "p50": 0.31370199940283783,
+          "p95": 0.46531509833585005,
+          "p99": 0.4787918182410067
+        }
+      },
+      "process": {
+        "cpu_seconds_used": 0.041027166000000004,
+        "rss_bytes_start": 35737600.0,
+        "rss_bytes_end": 35868672.0,
+        "rss_bytes_delta": 131072.0
+      },
+      "sqlite": {
+        "db_bytes_before": 4096.0,
+        "db_bytes_after": 4096.0,
+        "db_bytes_growth": 0.0,
+        "wal_bytes_before": 650992.0,
+        "wal_bytes_after": 2665672.0,
+        "wal_bytes_growth": 2014680.0,
+        "bytes_per_write_op": 0.0
+      }
+    },
+    {
+      "recipe": "subflow_inline_depth_3",
+      "iteration": 1,
+      "warmup": false,
+      "seed": 20260649,
+      "wall_clock_seconds": 0.1419985030006501,
+      "counts": {
+        "flows_created": 12,
+        "tasks_created": 30,
+        "flow_transitions": 0,
+        "events": 126,
+        "read_queries": 0,
+        "inline_depth_runs": 3
+      },
+      "throughput": {
+        "flows_per_sec": 84.50793315719014,
+        "tasks_per_sec": 211.26983289297533,
+        "transitions_per_sec": 0.0,
+        "events_per_sec": 887.3332981504964
+      },
+      "latency_ms": {
+        "subflow.inline_depth_ms": {
+          "count": 3.0,
+          "p50": 45.596788004331756,
+          "p95": 55.15702449993114,
+          "p99": 56.006823299539974
+        }
+      },
+      "process": {
+        "cpu_seconds_used": 0.07402271700000185,
+        "rss_bytes_start": 43540480.0,
+        "rss_bytes_end": 43540480.0,
+        "rss_bytes_delta": 0.0
+      },
+      "sqlite": {
+        "db_bytes_before": 4096.0,
+        "db_bytes_after": 307200.0,
+        "db_bytes_growth": 303104.0,
+        "wal_bytes_before": 650992.0,
+        "wal_bytes_after": 4120032.0,
+        "wal_bytes_growth": 3469040.0,
+        "bytes_per_write_op": 0.0,
+        "notes": 1.0
+      }
+    },
+    {
+      "recipe": "subflow_inline_depth_3",
+      "iteration": 1,
+      "warmup": true,
+      "seed": 20261648,
+      "wall_clock_seconds": 0.04963951900572283,
+      "counts": {
+        "flows_created": 4,
+        "tasks_created": 10,
+        "flow_transitions": 0,
+        "events": 42,
+        "read_queries": 0,
+        "inline_depth_runs": 1
+      },
+      "throughput": {
+        "flows_per_sec": 80.58095807775351,
+        "tasks_per_sec": 201.45239519438377,
+        "transitions_per_sec": 0.0,
+        "events_per_sec": 846.1000598164119
+      },
+      "latency_ms": {
+        "subflow.inline_depth_ms": {
+          "count": 1.0,
+          "p50": 49.58969500148669,
+          "p95": 49.58969500148669,
+          "p99": 49.58969500148669
+        }
+      },
+      "process": {
+        "cpu_seconds_used": 0.02453458300000122,
+        "rss_bytes_start": 43540480.0,
+        "rss_bytes_end": 43540480.0,
+        "rss_bytes_delta": 0.0
+      },
+      "sqlite": {
+        "db_bytes_before": 4096.0,
+        "db_bytes_after": 4096.0,
+        "db_bytes_growth": 0.0,
+        "wal_bytes_before": 650992.0,
+        "wal_bytes_after": 2570912.0,
+        "wal_bytes_growth": 1919920.0,
+        "bytes_per_write_op": 0.0,
+        "notes": 1.0
+      }
+    },
+    {
+      "recipe": "subflow_inline_depth_3",
+      "iteration": 2,
+      "warmup": false,
+      "seed": 20260650,
+      "wall_clock_seconds": 0.13731851700140396,
+      "counts": {
+        "flows_created": 12,
+        "tasks_created": 30,
+        "flow_transitions": 0,
+        "events": 126,
+        "read_queries": 0,
+        "inline_depth_runs": 3
+      },
+      "throughput": {
+        "flows_per_sec": 87.38806871819997,
+        "tasks_per_sec": 218.4701717954999,
+        "transitions_per_sec": 0.0,
+        "events_per_sec": 917.5747215410996
+      },
+      "latency_ms": {
+        "subflow.inline_depth_ms": {
+          "count": 3.0,
+          "p50": 45.53314400254749,
+          "p95": 51.807970997469965,
+          "p99": 52.36573339701863
+        }
+      },
+      "process": {
+        "cpu_seconds_used": 0.07051416899999907,
+        "rss_bytes_start": 43540480.0,
+        "rss_bytes_end": 43540480.0,
+        "rss_bytes_delta": 0.0
+      },
+      "sqlite": {
+        "db_bytes_before": 4096.0,
+        "db_bytes_after": 307200.0,
+        "db_bytes_growth": 303104.0,
+        "wal_bytes_before": 650992.0,
+        "wal_bytes_after": 4120032.0,
+        "wal_bytes_growth": 3469040.0,
+        "bytes_per_write_op": 0.0,
+        "notes": 1.0
+      }
+    },
+    {
+      "recipe": "subflow_inline_depth_3",
+      "iteration": 2,
+      "warmup": true,
+      "seed": 20262648,
+      "wall_clock_seconds": 0.09646433500165585,
+      "counts": {
+        "flows_created": 4,
+        "tasks_created": 10,
+        "flow_transitions": 0,
+        "events": 42,
+        "read_queries": 0,
+        "inline_depth_runs": 1
+      },
+      "throughput": {
+        "flows_per_sec": 41.466102471253635,
+        "tasks_per_sec": 103.66525617813407,
+        "transitions_per_sec": 0.0,
+        "events_per_sec": 435.3940759481631
+      },
+      "latency_ms": {
+        "subflow.inline_depth_ms": {
+          "count": 1.0,
+          "p50": 96.29601400229149,
+          "p95": 96.29601400229149,
+          "p99": 96.29601400229149
+        }
+      },
+      "process": {
+        "cpu_seconds_used": 0.0650129700000015,
+        "rss_bytes_start": 43540480.0,
+        "rss_bytes_end": 43540480.0,
+        "rss_bytes_delta": 0.0
+      },
+      "sqlite": {
+        "db_bytes_before": 4096.0,
+        "db_bytes_after": 4096.0,
+        "db_bytes_growth": 0.0,
+        "wal_bytes_before": 650992.0,
+        "wal_bytes_after": 2570912.0,
+        "wal_bytes_growth": 1919920.0,
+        "bytes_per_write_op": 0.0,
+        "notes": 1.0
+      }
+    },
+    {
+      "recipe": "subflow_inline_depth_3",
+      "iteration": 3,
+      "warmup": false,
+      "seed": 20260651,
+      "wall_clock_seconds": 0.14927490300033242,
+      "counts": {
+        "flows_created": 12,
+        "tasks_created": 30,
+        "flow_transitions": 0,
+        "events": 126,
+        "read_queries": 0,
+        "inline_depth_runs": 3
+      },
+      "throughput": {
+        "flows_per_sec": 80.38859686931619,
+        "tasks_per_sec": 200.97149217329047,
+        "transitions_per_sec": 0.0,
+        "events_per_sec": 844.08026712782
+      },
+      "latency_ms": {
+        "subflow.inline_depth_ms": {
+          "count": 3.0,
+          "p50": 47.22537600173382,
+          "p95": 56.367728098121006,
+          "p99": 57.18038161779987
+        }
+      },
+      "process": {
+        "cpu_seconds_used": 0.07816928499999776,
+        "rss_bytes_start": 43540480.0,
+        "rss_bytes_end": 43540480.0,
+        "rss_bytes_delta": 0.0
+      },
+      "sqlite": {
+        "db_bytes_before": 4096.0,
+        "db_bytes_after": 307200.0,
+        "db_bytes_growth": 303104.0,
+        "wal_bytes_before": 650992.0,
+        "wal_bytes_after": 4120032.0,
+        "wal_bytes_growth": 3469040.0,
+        "bytes_per_write_op": 0.0,
+        "notes": 1.0
+      }
+    },
+    {
+      "recipe": "subflow_inline_depth_3",
+      "iteration": 4,
+      "warmup": false,
+      "seed": 20260652,
+      "wall_clock_seconds": 0.14819320399692515,
+      "counts": {
+        "flows_created": 12,
+        "tasks_created": 30,
+        "flow_transitions": 0,
+        "events": 126,
+        "read_queries": 0,
+        "inline_depth_runs": 3
+      },
+      "throughput": {
+        "flows_per_sec": 80.97537320435414,
+        "tasks_per_sec": 202.43843301088535,
+        "transitions_per_sec": 0.0,
+        "events_per_sec": 850.2414186457185
+      },
+      "latency_ms": {
+        "subflow.inline_depth_ms": {
+          "count": 3.0,
+          "p50": 49.57229000137886,
+          "p95": 54.449775203102035,
+          "p99": 54.88332944325521
+        }
+      },
+      "process": {
+        "cpu_seconds_used": 0.07878677200000084,
+        "rss_bytes_start": 43540480.0,
+        "rss_bytes_end": 43540480.0,
+        "rss_bytes_delta": 0.0
+      },
+      "sqlite": {
+        "db_bytes_before": 4096.0,
+        "db_bytes_after": 307200.0,
+        "db_bytes_growth": 303104.0,
+        "wal_bytes_before": 650992.0,
+        "wal_bytes_after": 4120032.0,
+        "wal_bytes_growth": 3469040.0,
+        "bytes_per_write_op": 0.0,
+        "notes": 1.0
+      }
+    },
+    {
+      "recipe": "subflow_inline_depth_3",
+      "iteration": 5,
+      "warmup": false,
+      "seed": 20260653,
+      "wall_clock_seconds": 0.17985078199853888,
+      "counts": {
+        "flows_created": 12,
+        "tasks_created": 30,
+        "flow_transitions": 0,
+        "events": 126,
+        "read_queries": 0,
+        "inline_depth_runs": 3
+      },
+      "throughput": {
+        "flows_per_sec": 66.72197844598467,
+        "tasks_per_sec": 166.8049461149617,
+        "transitions_per_sec": 0.0,
+        "events_per_sec": 700.5807736828391
+      },
+      "latency_ms": {
+        "subflow.inline_depth_ms": {
+          "count": 3.0,
+          "p50": 55.36379700060934,
+          "p95": 74.19966209636186,
+          "p99": 75.87396121598431
+        }
+      },
+      "process": {
+        "cpu_seconds_used": 0.07813480100000092,
+        "rss_bytes_start": 43540480.0,
+        "rss_bytes_end": 43540480.0,
+        "rss_bytes_delta": 0.0
+      },
+      "sqlite": {
+        "db_bytes_before": 4096.0,
+        "db_bytes_after": 307200.0,
+        "db_bytes_growth": 303104.0,
+        "wal_bytes_before": 650992.0,
+        "wal_bytes_after": 4120032.0,
+        "wal_bytes_growth": 3469040.0,
+        "bytes_per_write_op": 0.0,
+        "notes": 1.0
+      }
+    }
+  ],
+  "aggregates": [
+    {
+      "recipe": "medium_narrow_heavy_mixed_warm",
+      "repetitions": 5,
+      "params": {
+        "name": "medium_narrow_heavy_mixed_warm",
+        "flow_count": 40,
+        "tasks_per_flow": 8,
+        "task_events_per_task": 5,
+        "read_ratio": 0.5,
+        "mixed": true,
+        "cold_start": false,
+        "sqlite_enabled": true,
+        "decorator_hook_profile": null,
+        "decorator_map_width": null,
+        "decorator_submit_width": null,
+        "subflow_profile": null,
+        "mixed_reader_count": 1,
+        "fsm_task_lifecycle": false,
+        "gcl_profile": null,
+        "resolve_terminal_children": null,
+        "cpu_bound": false,
+        "map_runner": "thread",
+        "reference_flow": null
+      },
+      "wall_clock_seconds": {
+        "median": 0.39162938200024655,
+        "p95": 0.42306911519845014,
+        "p99": 0.42806711583863943
+      },
+      "throughput": {
+        "flows_per_sec": {
+          "median": 102.13738253166821,
+          "p95": 112.95828140544155,
+          "p99": 114.68058929267185
+        },
+        "task_events_per_sec": {
+          "median": 4136.563992532562,
+          "p95": 4574.810396920383,
+          "p99": 4644.56386635321
+        },
+        "tasks_per_sec": {
+          "median": 868.1677515191798,
+          "p95": 960.1453919462533,
+          "p99": 974.7850089877109
+        },
+        "transitions_per_sec": {
+          "median": 306.4121475950046,
+          "p95": 338.87484421632473,
+          "p99": 344.0417678780156
+        }
+      },
+      "latency_ms": {
+        "create_flow": {
+          "p50": 1.746270998410182,
+          "p95": 2.5312104964541504,
+          "p99": 2.689516861573793
+        },
+        "create_task": {
+          "p50": 0.5672199986292981,
+          "p95": 0.8176868501323042,
+          "p99": 1.1202079185750335
+        },
+        "query.get_flow_run_detail": {
+          "p50": 0.08332300058100373,
+          "p95": 1.2370914992061444,
+          "p99": 1.6991318989312276
+        },
+        "query.list_events": {
+          "p50": 0.056436001614201814,
+          "p95": 0.1488862013502512,
+          "p99": 0.2491713617928326
+        },
+        "query.list_flow_runs": {
+          "p50": 0.5394185027398635,
+          "p95": 0.9648429968365235,
+          "p99": 1.2534954124566866
+        },
+        "query.list_task_runs": {
+          "p50": 0.1116070052376017,
+          "p95": 0.278343798709102,
+          "p99": 0.4419011974823661
+        },
+        "record_task_event": {
+          "p50": 0.014243498299038038,
+          "p95": 0.03391869759070687,
+          "p99": 0.07685843957006
+        },
+        "set_flow_state": {
+          "p50": 0.7175190003181342,
+          "p95": 1.008760798140429,
+          "p99": 1.505926420650212
+        }
+      },
+      "process": {
+        "cpu_seconds_used": {
+          "median": 0.25646578500000006,
+          "p95": 0.28484914460000005
+        },
+        "rss_bytes_delta": {
+          "median": 4096.0,
+          "p95": 205619.2
+        },
+        "rss_bytes_end": {
+          "median": 38522880.0,
+          "p95": 38526156.8
+        },
+        "rss_bytes_start": {
+          "median": 38522880.0,
+          "p95": 38522880.0
+        }
+      },
+      "sqlite": {
+        "bytes_per_write_op": {
+          "median": 220.2566037735849,
+          "p95": 222.18867924528305
+        },
+        "db_bytes_after": {
+          "median": 471040.0,
+          "p95": 475136.0
+        },
+        "db_bytes_before": {
+          "median": 4096.0,
+          "p95": 4096.0
+        },
+        "db_bytes_growth": {
+          "median": 466944.0,
+          "p95": 471040.0
+        },
+        "wal_bytes_after": {
+          "median": 4140632.0,
+          "p95": 4164528.0
+        },
+        "wal_bytes_before": {
+          "median": 852872.0,
+          "p95": 852872.0
+        },
+        "wal_bytes_growth": {
+          "median": 3287760.0,
+          "p95": 3311656.0
+        }
+      },
+      "notes": []
+    },
+    {
+      "recipe": "micro_chain_threadpool_100",
+      "repetitions": 5,
+      "params": {
+        "name": "micro_chain_threadpool_100",
+        "flow_count": 1,
+        "tasks_per_flow": 100,
+        "task_events_per_task": 0,
+        "read_ratio": 0.0,
+        "mixed": false,
+        "cold_start": true,
+        "sqlite_enabled": true,
+        "decorator_hook_profile": null,
+        "decorator_map_width": null,
+        "decorator_submit_width": null,
+        "subflow_profile": null,
+        "mixed_reader_count": 1,
+        "fsm_task_lifecycle": false,
+        "gcl_profile": null,
+        "resolve_terminal_children": null,
+        "cpu_bound": false,
+        "map_runner": "thread",
+        "reference_flow": "chain"
+      },
+      "wall_clock_seconds": {
+        "median": 0.32170271599898115,
+        "p95": 0.3412904587967205,
+        "p99": 0.34354073575668737
+      },
+      "throughput": {
+        "flows_per_sec": {
+          "median": 3.108459923612106,
+          "p95": 3.445544301389798,
+          "p99": 3.451919838679148
+        },
+        "task_events_per_sec": {
+          "median": 0.0,
+          "p95": 0.0,
+          "p99": 0.0
+        },
+        "tasks_per_sec": {
+          "median": 310.8459923612106,
+          "p95": 344.5544301389798,
+          "p99": 345.1919838679148
+        },
+        "transitions_per_sec": {
+          "median": 0.0,
+          "p95": 0.0,
+          "p99": 0.0
+        }
+      },
+      "latency_ms": {
+        "decorator_chain_micro.invocation_ms": {
+          "p50": 321.7007450002711,
+          "p95": 321.7007450002711,
+          "p99": 321.7007450002711
+        }
+      },
+      "process": {
+        "cpu_seconds_used": {
+          "median": 0.1685886649999997,
+          "p95": 0.1838466528000005
+        },
+        "rss_bytes_delta": {
+          "median": 0.0,
+          "p95": 0.0
+        },
+        "rss_bytes_end": {
+          "median": 41877504.0,
+          "p95": 41877504.0
+        },
+        "rss_bytes_start": {
+          "median": 41877504.0,
+          "p95": 41877504.0
+        }
+      },
+      "sqlite": {
+        "bytes_per_write_op": {
+          "median": 0.0,
+          "p95": 0.0
+        },
+        "db_bytes_after": {
+          "median": 495616.0,
+          "p95": 499712.0
+        },
+        "db_bytes_before": {
+          "median": 4096.0,
+          "p95": 4096.0
+        },
+        "db_bytes_growth": {
+          "median": 491520.0,
+          "p95": 495616.0
+        },
+        "notes": {
+          "median": 2.0,
+          "p95": 2.0
+        },
+        "wal_bytes_after": {
+          "median": 4140632.0,
+          "p95": 4183480.0
+        },
+        "wal_bytes_before": {
+          "median": 650992.0,
+          "p95": 650992.0
+        },
+        "wal_bytes_growth": {
+          "median": 3489640.0,
+          "p95": 3532488.0
+        }
+      },
+      "notes": []
+    },
+    {
+      "recipe": "micro_map_threadpool_500",
+      "repetitions": 5,
+      "params": {
+        "name": "micro_map_threadpool_500",
+        "flow_count": 1,
+        "tasks_per_flow": 500,
+        "task_events_per_task": 0,
+        "read_ratio": 0.0,
+        "mixed": false,
+        "cold_start": true,
+        "sqlite_enabled": true,
+        "decorator_hook_profile": null,
+        "decorator_map_width": null,
+        "decorator_submit_width": null,
+        "subflow_profile": null,
+        "mixed_reader_count": 1,
+        "fsm_task_lifecycle": false,
+        "gcl_profile": null,
+        "resolve_terminal_children": null,
+        "cpu_bound": false,
+        "map_runner": "thread",
+        "reference_flow": "map"
+      },
+      "wall_clock_seconds": {
+        "median": 1.397210143994016,
+        "p95": 1.4819227764004608,
+        "p99": 1.4826267944806022
+      },
+      "throughput": {
+        "flows_per_sec": {
+          "median": 0.7157119523491541,
+          "p95": 0.7664933681357176,
+          "p99": 0.7676715133517132
+        },
+        "task_events_per_sec": {
+          "median": 0.0,
+          "p95": 0.0,
+          "p99": 0.0
+        },
+        "tasks_per_sec": {
+          "median": 357.85597617457705,
+          "p95": 383.2466840678587,
+          "p99": 383.83575667585666
+        },
+        "transitions_per_sec": {
+          "median": 0.0,
+          "p95": 0.0,
+          "p99": 0.0
+        }
+      },
+      "latency_ms": {
+        "decorator_map_micro.invocation_ms": {
+          "p50": 1397.1683740019216,
+          "p95": 1397.1683740019216,
+          "p99": 1397.1683740019216
+        }
+      },
+      "process": {
+        "cpu_seconds_used": {
+          "median": 0.6489172850000005,
+          "p95": 0.6842792756000001
+        },
+        "rss_bytes_delta": {
+          "median": 0.0,
+          "p95": 104038.4
+        },
+        "rss_bytes_end": {
+          "median": 41877504.0,
+          "p95": 41877504.0
+        },
+        "rss_bytes_start": {
+          "median": 41762816.0,
+          "p95": 41877504.0
+        }
+      },
+      "sqlite": {
+        "bytes_per_write_op": {
+          "median": 0.0,
+          "p95": 0.0
+        },
+        "db_bytes_after": {
+          "median": 1937408.0,
+          "p95": 1941504.0
+        },
+        "db_bytes_before": {
+          "median": 4096.0,
+          "p95": 4096.0
+        },
+        "db_bytes_growth": {
+          "median": 1933312.0,
+          "p95": 1937408.0
+        },
+        "notes": {
+          "median": 2.0,
+          "p95": 2.0
+        },
+        "wal_bytes_after": {
+          "median": 4202432.0,
+          "p95": 4206552.0
+        },
+        "wal_bytes_before": {
+          "median": 650992.0,
+          "p95": 650992.0
+        },
+        "wal_bytes_growth": {
+          "median": 3551440.0,
+          "p95": 3555560.0
+        }
+      },
+      "notes": []
+    },
+    {
+      "recipe": "micro_submit_threadpool_wide",
+      "repetitions": 5,
+      "params": {
+        "name": "micro_submit_threadpool_wide",
+        "flow_count": 10,
+        "tasks_per_flow": 1,
+        "task_events_per_task": 0,
+        "read_ratio": 0.0,
+        "mixed": false,
+        "cold_start": true,
+        "sqlite_enabled": true,
+        "decorator_hook_profile": null,
+        "decorator_map_width": null,
+        "decorator_submit_width": 100,
+        "subflow_profile": null,
+        "mixed_reader_count": 1,
+        "fsm_task_lifecycle": false,
+        "gcl_profile": null,
+        "resolve_terminal_children": null,
+        "cpu_bound": false,
+        "map_runner": "thread",
+        "reference_flow": null
+      },
+      "wall_clock_seconds": {
+        "median": 3.308064820994332,
+        "p95": 3.399117981598829,
+        "p99": 3.4028636659187033
+      },
+      "throughput": {
+        "flows_per_sec": {
+          "median": 3.0229153723155338,
+          "p95": 3.1691383539277496,
+          "p99": 3.194838630070369
+        },
+        "task_events_per_sec": {
+          "median": 0.0,
+          "p95": 0.0,
+          "p99": 0.0
+        },
+        "tasks_per_sec": {
+          "median": 302.2915372315534,
+          "p95": 316.91383539277496,
+          "p99": 319.4838630070369
+        },
+        "transitions_per_sec": {
+          "median": 0.0,
+          "p95": 0.0,
+          "p99": 0.0
+        }
+      },
+      "latency_ms": {
+        "decorator_submit_micro.invocation_ms": {
+          "p50": 318.98923899643705,
+          "p95": 365.88484494750446,
+          "p99": 371.9129703985527
+        }
+      },
+      "process": {
+        "cpu_seconds_used": {
+          "median": 2.0569363649999985,
+          "p95": 2.1689677828000002
+        },
+        "rss_bytes_delta": {
+          "median": 0.0,
+          "p95": 1183744.0
+        },
+        "rss_bytes_end": {
+          "median": 43540480.0,
+          "p95": 43540480.0
+        },
+        "rss_bytes_start": {
+          "median": 43388928.0,
+          "p95": 43540480.0
+        }
+      },
+      "sqlite": {
+        "bytes_per_write_op": {
+          "median": 0.0,
+          "p95": 0.0
+        },
+        "db_bytes_after": {
+          "median": 3878912.0,
+          "p95": 3901030.4
+        },
+        "db_bytes_before": {
+          "median": 4096.0,
+          "p95": 4096.0
+        },
+        "db_bytes_growth": {
+          "median": 3874816.0,
+          "p95": 3896934.4
+        },
+        "notes": {
+          "median": 2.0,
+          "p95": 2.0
+        },
+        "wal_bytes_after": {
+          "median": 4202432.0,
+          "p95": 4223856.0
+        },
+        "wal_bytes_before": {
+          "median": 650992.0,
+          "p95": 650992.0
+        },
+        "wal_bytes_growth": {
+          "median": 3551440.0,
+          "p95": 3572864.0
+        }
+      },
+      "notes": []
+    },
+    {
+      "recipe": "small_narrow_few_write_cold",
+      "repetitions": 5,
+      "params": {
+        "name": "small_narrow_few_write_cold",
+        "flow_count": 10,
+        "tasks_per_flow": 4,
+        "task_events_per_task": 1,
+        "read_ratio": 0.1,
+        "mixed": false,
+        "cold_start": true,
+        "sqlite_enabled": true,
+        "decorator_hook_profile": null,
+        "decorator_map_width": null,
+        "decorator_submit_width": null,
+        "subflow_profile": null,
+        "mixed_reader_count": 1,
+        "fsm_task_lifecycle": false,
+        "gcl_profile": null,
+        "resolve_terminal_children": null,
+        "cpu_bound": false,
+        "map_runner": "thread",
+        "reference_flow": null
+      },
+      "wall_clock_seconds": {
+        "median": 0.05613582499790937,
+        "p95": 0.07658701219916111,
+        "p99": 0.07779959683859489
+      },
+      "throughput": {
+        "flows_per_sec": {
+          "median": 178.13936110090881,
+          "p95": 221.36638182542995,
+          "p99": 223.34606477677278
+        },
+        "task_events_per_sec": {
+          "median": 712.5574444036353,
+          "p95": 885.4655273017198,
+          "p99": 893.3842591070911
+        },
+        "tasks_per_sec": {
+          "median": 712.5574444036353,
+          "p95": 885.4655273017198,
+          "p99": 893.3842591070911
+        },
+        "transitions_per_sec": {
+          "median": 534.4180833027264,
+          "p95": 664.0991454762899,
+          "p99": 670.0381943303182
+        }
+      },
+      "latency_ms": {
+        "create_flow": {
+          "p50": 2.074921998428181,
+          "p95": 2.6325522012484726,
+          "p99": 2.660208840825362
+        },
+        "create_task": {
+          "p50": 0.5632725042232778,
+          "p95": 0.8091499003057834,
+          "p99": 0.9380346098623704
+        },
+        "query.get_flow_run_detail": {
+          "p50": 0.25713699869811535,
+          "p95": 0.3394146013306454,
+          "p99": 0.34914612129796296
+        },
+        "query.list_events": {
+          "p50": 0.0,
+          "p95": 0.0,
+          "p99": 0.0
+        },
+        "query.list_flow_runs": {
+          "p50": 0.3754639983526431,
+          "p95": 0.5718385982618202,
+          "p99": 0.589294118253747
+        },
+        "query.list_task_runs": {
+          "p50": 0.09098749796976335,
+          "p95": 0.13605229869426694,
+          "p99": 0.14091205892327707
+        },
+        "record_task_event": {
+          "p50": 0.02690250039449893,
+          "p95": 0.034177504130639136,
+          "p99": 0.06056462356355041
+        },
+        "set_flow_state": {
+          "p50": 0.802948503405787,
+          "p95": 1.0351501496188575,
+          "p99": 1.0407708312413888
+        }
+      },
+      "process": {
+        "cpu_seconds_used": {
+          "median": 0.028115979000000013,
+          "p95": 0.0414236788
+        },
+        "rss_bytes_delta": {
+          "median": 131072.0,
+          "p95": 131072.0
+        },
+        "rss_bytes_end": {
+          "median": 35475456.0,
+          "p95": 35816243.2
+        },
+        "rss_bytes_start": {
+          "median": 35344384.0,
+          "p95": 35711385.6
+        }
+      },
+      "sqlite": {
+        "bytes_per_write_op": {
+          "median": 0.0,
+          "p95": 0.0
+        },
+        "db_bytes_after": {
+          "median": 4096.0,
+          "p95": 4096.0
+        },
+        "db_bytes_before": {
+          "median": 4096.0,
+          "p95": 4096.0
+        },
+        "db_bytes_growth": {
+          "median": 0.0,
+          "p95": 0.0
+        },
+        "wal_bytes_after": {
+          "median": 2665672.0,
+          "p95": 2665672.0
+        },
+        "wal_bytes_before": {
+          "median": 650992.0,
+          "p95": 650992.0
+        },
+        "wal_bytes_growth": {
+          "median": 2014680.0,
+          "p95": 2014680.0
+        }
+      },
+      "notes": []
+    },
+    {
+      "recipe": "subflow_inline_depth_3",
+      "repetitions": 5,
+      "params": {
+        "name": "subflow_inline_depth_3",
+        "flow_count": 3,
+        "tasks_per_flow": 10,
+        "task_events_per_task": 3,
+        "read_ratio": 0.0,
+        "mixed": false,
+        "cold_start": true,
+        "sqlite_enabled": true,
+        "decorator_hook_profile": null,
+        "decorator_map_width": null,
+        "decorator_submit_width": null,
+        "subflow_profile": "inline_depth",
+        "mixed_reader_count": 1,
+        "fsm_task_lifecycle": false,
+        "gcl_profile": null,
+        "resolve_terminal_children": null,
+        "cpu_bound": false,
+        "map_runner": "thread",
+        "reference_flow": null
+      },
+      "wall_clock_seconds": {
+        "median": 0.14819320399692515,
+        "p95": 0.17373560619889758,
+        "p99": 0.17862774683861063
+      },
+      "throughput": {
+        "events_per_sec": {
+          "median": 850.2414186457185,
+          "p95": 911.526436862979,
+          "p99": 916.3650646054755
+        },
+        "flows_per_sec": {
+          "median": 80.97537320435414,
+          "p95": 86.812041605998,
+          "p99": 87.27286329575958
+        },
+        "tasks_per_sec": {
+          "median": 202.43843301088535,
+          "p95": 217.03010401499498,
+          "p99": 218.18215823939892
+        },
+        "transitions_per_sec": {
+          "median": 0.0,
+          "p95": 0.0,
+          "p99": 0.0
+        }
+      },
+      "latency_ms": {
+        "subflow.inline_depth_ms": {
+          "p50": 47.22537600173382,
+          "p95": 55.15702449993114,
+          "p99": 56.006823299539974
+        }
+      },
+      "process": {
+        "cpu_seconds_used": {
+          "median": 0.07813480100000092,
+          "p95": 0.07866327460000022
+        },
+        "rss_bytes_delta": {
+          "median": 0.0,
+          "p95": 0.0
+        },
+        "rss_bytes_end": {
+          "median": 43540480.0,
+          "p95": 43540480.0
+        },
+        "rss_bytes_start": {
+          "median": 43540480.0,
+          "p95": 43540480.0
+        }
+      },
+      "sqlite": {
+        "bytes_per_write_op": {
+          "median": 0.0,
+          "p95": 0.0
+        },
+        "db_bytes_after": {
+          "median": 307200.0,
+          "p95": 307200.0
+        },
+        "db_bytes_before": {
+          "median": 4096.0,
+          "p95": 4096.0
+        },
+        "db_bytes_growth": {
+          "median": 303104.0,
+          "p95": 303104.0
+        },
+        "notes": {
+          "median": 1.0,
+          "p95": 1.0
+        },
+        "wal_bytes_after": {
+          "median": 4120032.0,
+          "p95": 4120032.0
+        },
+        "wal_bytes_before": {
+          "median": 650992.0,
+          "p95": 650992.0
+        },
+        "wal_bytes_growth": {
+          "median": 3469040.0,
+          "p95": 3469040.0
+        }
+      },
+      "notes": []
+    }
+  ]
+}

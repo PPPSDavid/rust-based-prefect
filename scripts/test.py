@@ -10,13 +10,14 @@ ROOT = Path(__file__).resolve().parents[1]
 SUITES = "python-shim/tests static-planner/tests benchmarks/tests scripts/tests"
 
 
-def build_engine() -> Path:
+def build_engine(*, release: bool = False) -> Path:
     # Cargo reports the actual output even with a custom target directory or triple.
     build = subprocess.run(
         [
             "cargo",
             "build",
             "--locked",
+            *(["--release"] if release else []),
             "--lib",
             "--message-format=json-render-diagnostics",
         ],

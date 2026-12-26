@@ -18,6 +18,7 @@ exclude_docs: |
   perf_design_note.md
   perf_matrix_summary.md
   perf_methodology.md
+  performance/**
   compatibility_review_workflow.md
   ui_phase1_api_contract.md
   ui_prefect_parity_checklist.md

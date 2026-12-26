@@ -5,44 +5,56 @@ For **Prefect vs IronFlow headline throughput** (synthetic A/B, caveats, and mul
 This document describes the deterministic benchmark harness in `benchmarks/perf_matrix.py`.
 The harness is designed for stable cross-commit comparison, regression detection, and CI use.
 
-## Single Entrypoint
+## Native release measurements
+
+The [reviewed reference](performance/README.md) tracks six local SQLite workloads.
+Run from the repository root with uv, stable Rust and a clean checkout.
+`scripts/benchmark.py` builds the locked Cargo release library, replaces inherited
+Python and engine paths, removes the database URL and validates both native bridges
+and the Rust FSM SQLite binding. It uses temporary storage per sample. The default
+database opened during shim import lives in a separate temporary working directory.
+The underlying `benchmarks/perf_matrix.py run` entry point remains available for
+development, but it cannot certify a release build. Its profile is recorded as unknown.
+Use explicit output paths to avoid overwriting historical reports.
+
+## Commands
 
 Always use a **subcommand**: `run` or `compare` (there is no bare `perf_matrix.py` invocation).
 
 - Run benchmark suite:
-  - `python benchmarks/perf_matrix.py run --preset full`
+  - `uv run --locked --python 3.15 python scripts/benchmark.py run --preset full --out-json /tmp/full.json --out-md /tmp/full.md`
 - Compare baseline vs candidate (both files must be **`run` outputs** — JSON **objects** with `aggregates`):
-  - `python benchmarks/perf_matrix.py compare --baseline docs/perf_baseline_example.json --candidate docs/perf_candidate_example.json`
+  - `python benchmarks/perf_matrix.py compare --baseline docs/perf_baseline_example.json --candidate docs/archive/perf/perf_candidate_example.json`
 
 Do **not** use `docs/perf_comparison.json` (from `compare_prefect_vs_ironflow.py`) as an input to `compare`; that file is a JSON **array** and will be rejected with an explicit error.
 
 Fast local loop:
 
-- `python benchmarks/perf_matrix.py run --preset lite --repetitions 1 --warmups 0 --jobs 2`
+- `uv run --locked --python 3.15 python scripts/benchmark.py run --preset lite --repetitions 1 --warmups 0 --jobs 2`
 
 Transition-hook microbench (same `perf_matrix` harness; exercises real `@flow` / `@task` shim path with optional no-op hooks on flow, task, or both):
 
-- `python benchmarks/perf_matrix.py run --preset hook_micro --repetitions 3 --warmups 1 --jobs 1`
-- `python benchmarks/perf_matrix.py run --preset flow_map --repetitions 3 --warmups 1 --jobs 1`
-- `python benchmarks/perf_matrix.py run --preset flow_submit --repetitions 3 --warmups 1 --jobs 1`
+- `uv run --locked --python 3.15 python scripts/benchmark.py run --preset hook_micro --repetitions 3 --warmups 1 --jobs 1`
+- `uv run --locked --python 3.15 python scripts/benchmark.py run --preset flow_map --repetitions 3 --warmups 1 --jobs 1`
+- `uv run --locked --python 3.15 python scripts/benchmark.py run --preset flow_submit --repetitions 3 --warmups 1 --jobs 1`
 
 CPU-bound user-task microbench (pure-Python `cpu_burn` bodies — **not** the control-plane lite gate). Compare **GIL 3.14** vs **free-threaded 3.14t** on `micro_map_cpu_threadpool`; `micro_map_cpu_processpool` is the documented GIL-era CPU baseline. Do not use `--preset lite` to judge 3.14t.
 
-- `python benchmarks/perf_matrix.py run --preset cpu_task --repetitions 3 --warmups 1 --jobs 1 --out-json /tmp/cpu_task.json --out-md /tmp/cpu_task.md`
+- `uv run --locked --python 3.15 python scripts/benchmark.py run --preset cpu_task --repetitions 3 --warmups 1 --jobs 1 --out-json /tmp/cpu_task.json --out-md /tmp/cpu_task.md`
 
 Concurrency / FSM batch regression gate (FSM batch transitions + multi-reader mixed workload):
 
-- `python benchmarks/perf_matrix.py run --preset concurrency --repetitions 2 --warmups 1 --jobs 1`
+- `uv run --locked --python 3.15 python scripts/benchmark.py run --preset concurrency --repetitions 2 --warmups 1 --jobs 1`
 
 Global / tag concurrency-limit gate (acquire/release microbench, CM contention, tagged map under slot cap):
 
-- `python benchmarks/perf_matrix.py run --preset gcl --repetitions 2 --warmups 1 --jobs 1`
+- `uv run --locked --python 3.15 python scripts/benchmark.py run --preset gcl --repetitions 2 --warmups 1 --jobs 1`
 - Metrics: `gcl.acquire_release_ms`, `gcl.cm_contention_ms`, `gcl.tag_map_ms`
 
 Subflow regression gate (inline nested depth, deployment wait chain, nested DAG reads; full catalog adds cross-pool, fire-and-forget burst, cancel propagation):
 
-- `python benchmarks/perf_matrix.py run --preset subflow_lite --repetitions 1 --warmups 0 --jobs 2`
-- `python benchmarks/perf_matrix.py run --preset subflow --repetitions 3 --warmups 1 --jobs 2`
+- `uv run --locked --python 3.15 python scripts/benchmark.py run --preset subflow_lite --repetitions 1 --warmups 0 --jobs 2`
+- `uv run --locked --python 3.15 python scripts/benchmark.py run --preset subflow --repetitions 3 --warmups 1 --jobs 2`
 
 ## Workload Dimensions
 
@@ -108,7 +120,8 @@ JSON metadata includes:
 - git commit SHA
 - timestamp (UTC)
 - OS
-- Python version
+- Python version, CPU architecture, Rust compiler and build profile
+- Persistence backend, Rust FSM activity and complete recipe parameters
 - run seed, repetitions, warmups, jobs
 - **`matrix_compare_key`** — canonical **benchmark mode** (e.g. `preset:lite`, `preset:full`, or `recipes:...` for a custom recipe set). Comparisons are valid **only** when baseline and candidate share the same key.
 - **`matrix_mode`** — short human-readable label for the same mode
@@ -122,7 +135,7 @@ Use `compare` only with two artifacts produced by **`perf_matrix.py run`** (same
 ```bash
 python benchmarks/perf_matrix.py compare \
   --baseline docs/perf_baseline_example.json \
-  --candidate docs/perf_candidate_example.json \
+  --candidate docs/archive/perf/perf_candidate_example.json \
   --thresholds "latency_ms.create_flow.p95=0.10,latency_ms.set_flow_state.p95=0.10,throughput.transitions_per_sec.median=0.10,wall_clock_seconds.p95=0.10"
 ```
 
@@ -132,7 +145,7 @@ python benchmarks/perf_matrix.py compare \
 - Exit codes:
   - `0` — compared; no regression
   - `2` — compared; regression detected (CI-friendly fail)
-  - `3` — **not compared** — baseline and candidate **benchmark modes** differ (`matrix_compare_key`). Capture a new baseline using the same `--preset` or `--recipes` as the candidate.
+  - `3` — skipped due to incompatible modes, environment, sample counts, workload parameters or missing/invalid metrics. Inspect the reason before collecting new data.
   - `1` — input error (e.g. file is not a `perf_matrix` run object)
 
 Outputs:
@@ -144,18 +157,16 @@ Outputs:
 
 Workflow: `.github/workflows/perf-benchmarks.yml`
 
-- PRs (Linux `perf-pr`): reduced stable suite (`--preset lite --repetitions 2 --warmups 1 --jobs 2`); uploads JSON + markdown. This is the primary PR gate path on **ubuntu-latest** only.
-- PRs (`perf-pr-cross`): the same **lite** recipe set runs on **ubuntu-latest**, **windows-latest**, and **macos-latest** with lighter sampling (`--repetitions 1 --warmups 0 --jobs 2`) and **per-OS artifact uploads only** (informational signal; no `perf_matrix compare` across OS against a single baseline, which would be invalid for `matrix_compare_key` / methodology reasons).
-- main/schedule: fuller suite (`--preset full --repetitions 5 --warmups 2`)
-- artifacts uploaded:
-  - benchmark JSON
-  - markdown report
+- Relevant PRs run Lite on Linux, Windows and macOS with Python 3.15. Each run uses three measured iterations, one warmup and one worker.
+- Linux first checks out the base SHA and copies the candidate benchmark modules and launcher into that checkout. Both engines run the same workload on the same runner, sequentially. The base SHA identifies its engine source. The PR defines the measuring code. Linux also runs Subflow Lite.
+- Regression thresholds produce advisory warnings. A skipped comparison also raises a warning. Build, native validation, workload and command failures fail their jobs.
+- Main pushes, Monday at 06:00 UTC, and manual dispatch run Full, Subflow and Reference, with two warmups and five measured samples each. JSON and Markdown artifacts stay in Actions. Refresh the checked-in reference only after review.
 
 ## Interpretation
 
 When reviewing changes:
 
-- prioritize p95/p99 for user-facing operations
+- prioritize wall medians for small samples. Tail percentiles across only five runs are descriptive. Operation p95 is the median of the per-iteration operation p95 values. A dash means the operation is unavailable for that recipe.
 - treat throughput and latency together (a throughput gain with large p95 latency regression is suspicious)
 - check RSS and SQLite growth for long-run sustainability
 - compare only like-for-like modes (`matrix_compare_key`), not different presets mixed in one `compare` call
@@ -206,6 +217,6 @@ Agents and contributors must preserve this contract when touching `runtime.py` o
 See example regression artifacts:
 
 - `docs/perf_baseline_example.json`
-- `docs/perf_candidate_example.json`
+- `docs/archive/perf/perf_candidate_example.json`
 - `docs/perf_compare_example.md`
 - `docs/perf_design_note.md`

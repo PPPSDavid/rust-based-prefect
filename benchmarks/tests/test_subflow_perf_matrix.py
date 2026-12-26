@@ -33,6 +33,8 @@ def test_subflow_iteration_smoke_inline_depth() -> None:
     assert sample.wall_clock_seconds > 0.0
     assert "subflow.inline_depth_ms" in sample.latency_ms
     assert sample.counts["inline_depth_runs"] == 2
+    assert sample.counts["flows_created"] == 6
+    assert sample.counts["tasks_created"] == 4
 
 
 def test_subflow_iteration_smoke_deploy_wait_chain() -> None:
