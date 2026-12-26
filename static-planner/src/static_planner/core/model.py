@@ -20,9 +20,18 @@ Relationship = Literal["data", "precedence"]
 class AnalysisLimits:
     max_graph_nodes: int = 10_000
     max_graph_edges: int = 50_000
+    max_source_bytes: int = 1_048_576
+    max_ast_nodes: int = 100_000
+    max_ast_depth: int = 100
 
     def __post_init__(self) -> None:
-        for value in (self.max_graph_nodes, self.max_graph_edges):
+        for value in (
+            self.max_graph_nodes,
+            self.max_graph_edges,
+            self.max_source_bytes,
+            self.max_ast_nodes,
+            self.max_ast_depth,
+        ):
             if type(value) is not int or not 0 <= value <= MAX_INTEGER:
                 raise ValueError("Expected a nonnegative safe integer limit")
 

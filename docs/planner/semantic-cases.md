@@ -1,6 +1,6 @@
 # Planner semantic cases
 
-These 46 cases are a regression backlog. The **target** column describes what a
+These 63 cases are a regression backlog. The **target** column describes what a
 test should establish. The **phase** column says where to test it. A phase
 assignment alone gives no evidence of coverage. See the
 [current forecast behavior](../concepts/dag-and-forecast.md) for the supported
@@ -116,6 +116,32 @@ and [Continue-As-New](https://docs.temporal.io/workflow-execution/continue-as-ne
 | C07 | Remove extensions or change UI labels | Preserve all canonical calculations. | Contract |
 | C08 | Duplicate IDs, dangling references, negative counts or integers outside JavaScript's safe range | Reject duplicates, invalid references and negative counts. Prevent silent rounding of oversized values. | Contract |
 | C09 | Call a helper twice when it contains one task site | Retain both calling contexts despite the shared location. Report partial analysis if unsupported. | Later |
+
+## Python entry selection and imports
+
+See [source analysis](python-source.md) for the single-file boundary. M01–M10
+are targets for a future bounded source provider. Today, imported task calls
+remain unresolved.
+
+| ID | Input | Target | Phase |
+| --- | --- | --- | --- |
+| E01 | One flow without a guard | Select the sole definition. | Extraction |
+| E02 | Multiple flows with one direct main call | Select that Python symbol. | Extraction |
+| E03 | Two calls in the guard | Require a selector. | Extraction |
+| E04 | Conditional call in the guard | Require a selector. | Extraction |
+| E05 | Guard calls a wrapper | Do not follow the wrapper. | Extraction |
+| E06 | Explicit selector conflicts with guard | Prefer the selector. | Extraction |
+| E07 | Dynamic lookup in guard | Require a selector. | Extraction |
+| M01 | Absolute import | Resolve under the supplied project root. | Later |
+| M02 | Imported task alias | Preserve the original definition. | Later |
+| M03 | Module alias | Resolve qualified calls. | Later |
+| M04 | Relative import | Respect the containing package. | Later |
+| M05 | Re-export | Trace explicit bindings only. | Later |
+| M06 | Circular imports | Stop at the cycle and diagnose unresolved symbols. | Later |
+| M07 | Missing file | Preserve local facts and flag the gap. | Later |
+| M08 | Dynamic import | Never execute user code to resolve it. | Later |
+| M09 | Same symbol in two modules | Keep separate definitions. | Later |
+| M10 | Same definition via two import paths | Deduplicate only with evidence. | Later |
 
 ## Reproductions
 

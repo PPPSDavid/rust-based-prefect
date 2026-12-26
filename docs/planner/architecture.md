@@ -14,10 +14,34 @@ adapter.parse(source, entrypoint, limits)
   → JSON 0.1
 ```
 
-This path currently accepts hand-built IR and a [test JSON adapter](../../static-planner/tests/test_adapter_protocol.py).
+This path accepts [single-file Python source](python-source.md), hand-built IR and a [test JSON adapter](../../static-planner/tests/test_adapter_protocol.py).
 The existing Python compiler still returns its [legacy manifest and forecast](../concepts/dag-and-forecast.md).
 The new path does not reinterpret those forecasts as verified analysis.
-Source adapters, a public SDK and a CLI are separate work.
+The legacy compiler is in maintenance mode until runtime parity is tested.
+
+## Optional evidence layers (future)
+
+The standalone result ends at static JSON today. A later agent or human view
+could combine three distinct records, each with its own evidence.
+
+```text
+Python source → adapter → IR → analysis → static report ─────────┐
+                                       + parameters/context    │
+                                       + observations as of t  │
+                                         → forecast(t) ────────┤
+Runtime API → runtime adapter → observed runs and attempts ─────┤
+                                                               ↓
+                                          optional reconciliation
+                                                               ↓
+                                            human / JSON / MCP
+```
+
+Preserve the static snapshot and the time of each forecast. Keep runtime
+observations separate even when the run has finished. Show unmatched and
+ambiguous observations explicitly. Repeated calls can share a definition and
+mapped sites can have many runs. Names and static node IDs alone cannot establish
+a match. An engine-specific manifest projection belongs to the runtime integration
+and may need its own context. It is independent of static JSON.
 
 ## Boundaries
 
