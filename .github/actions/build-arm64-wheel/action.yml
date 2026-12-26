@@ -27,7 +27,7 @@ runs:
         uv --version
         uv python install --no-bin "$BUILD_PYTHON"
         builder=(uvx --managed-python --python "$BUILD_PYTHON" --from "cibuildwheel==$CIBW_VERSION" cibuildwheel)
-        "${builder[@]}" --version
+        "${builder[@]}" --platform linux --print-build-identifiers python-shim
         out=python-shim/wheelhouse
         mkdir -p "$out"
         if compgen -G "$out/*.whl" > /dev/null; then
