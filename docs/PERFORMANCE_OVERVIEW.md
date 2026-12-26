@@ -1,54 +1,66 @@
-# Performance: what speedup can you expect?
+# Local flow completion time
 
-IronFlow is aimed at **control-plane throughput and determinism**, not at making every user task (HTTP calls, ML, ETL transforms) run faster. **Orchestration overhead** is a small slice of many real pipelines; in those cases, switching runtimes may change wall time only slightly. When you are **transition- or scheduler-bound** (many small tasks, heavy state churn, API hot paths), the gap can be large.
+How long does a Python caller wait for a small local workflow to finish?
+We measured two synthetic flows with identical increment tasks on IronFlow
+and Prefect OSS. Each engine had eight worker threads and a fresh local
+SQLite database per pair. IronFlow used the in-process Rust release engine
+with JSONL history. Prefect used its temporary local API server.
 
-This page summarizes **reported A/B numbers** from the in-repo harness. Always treat them as **order-of-magnitude guidance** on a **narrow synthetic workload**, not a guarantee for your flows.
+## Results
 
-## What the A/B harness measures
+| Workload | IronFlow median (range) | Prefect median (range) | Ratio |
+| --- | ---: | ---: | ---: |
+| Map 500 | 1.463 s (0.994–1.552) | 2.692 s (2.536–2.803) | 1.84× |
+| Chain 100 | 0.295 s (0.272–0.335) | 1.023 s (0.965–1.062) | 3.46× |
 
-Script: `benchmarks/compare_prefect_vs_ironflow.py` (run from the repository root)
+These are medians of six runs per engine and shape. The ratio divides the
+Prefect median by the IronFlow median. Each map computes the sum of 500
+incremented integers (125250). The chain passes one future to the next
+100 times (final value 100). Each task body records its input. A sample fails
+if any input is missing or duplicated, or if the result is incorrect.
 
-It runs comparable **mapped** and **chained** toy flows at fixed “complexity,” counts control-plane **transition events**, and reports **transitions per second** (higher is better). Engines compared:
+[Raw paired samples](https://github.com/PPPSDavid/rust-based-prefect/blob/main/docs/perf_comparison.json)
+include per-run seconds, task counts, versions and the measurement commit.
 
-| Engine label | Meaning |
-| --- | --- |
-| **`ironflow`** | In-process `prefect_compat` + control plane (no HTTP). |
-| **`ironflow_http`** | Same stack behind the local HTTP API boundary (adds request/serialization cost). |
-| **`prefect`** | Local **Prefect OSS 3.x** running the analogous flow pattern. |
+## What the clock includes
 
-Output is written to `docs/perf_comparison.json` (JSON array — **not** an input to `perf_matrix.py compare`).
+- **Start** immediately before the decorated flow call after a five-task warmup of that shape.
+- **Stop** when the flow returns its fully resolved result. This includes task submissions, scheduling, waits and local orchestration. No server startup, package imports, compilation or teardown are timed.
+- **Validation** checks 610 completed tasks per engine and pair, including ten warmup tasks. Prefect's event recorder runs asynchronously. We wait for completed records via its API before timing each shape and again before teardown. IronFlow checks the control plane's task states. These checks happen outside the timer.
 
-## Headline numbers (checked-in snapshot)
+One pair overlapped a local build and was rerun in full with the same order. Only its replacement is included.
 
-The table below uses the **committed** `docs/perf_comparison.json` snapshot. Re-run the script on your machine and Python/Prefect versions; ratios stay **qualitatively** similar in our experience, but absolute throughput varies.
+The two engines run sequentially in separate processes and environments.
+Odd pairs run IronFlow then Prefect, map then chain. Even pairs reverse
+both orders. Each process runs both shapes on the same local store.
+The test environment used Linux x86_64 with a four-CPU quota, CPython
+3.12.14, Prefect 3.9.9 and IronFlow 0.3.0 built from source.
 
-**Transitions per second** (rounded):
+## Limits
 
-| Pattern | Complexity | IronFlow (in-proc) | IronFlow + HTTP | Prefect OSS (local) |
-| --- | ---: | ---: | ---: | ---: |
-| **mapped** | 100 | ~67,000 | ~3,100 | ~29 |
-| **mapped** | 500 | ~67,000 | ~3,150 | ~346 |
-| **chained** | 100 | ~86,000 | ~3,300 | ~143 |
-| **chained** | 500 | ~86,000 | ~3,500 | ~135 |
+The in-process and local-server architectures have different persistence and
+observability costs. This experiment measures the caller's experience only.
+It cannot establish durable write throughput, task-body acceleration, feature
+parity or results for remote deployments, Prefect Cloud or IronFlow HTTP.
+Long-running tasks can dominate end-to-end time. See [Compatibility](compatibility.md).
 
-**Approximate multipliers** (IronFlow in-proc **÷** Prefect, same cell):
+The previous report compared observed IronFlow events with estimated Prefect
+transitions. Its ratios have been retired. The historical data remains in
+`docs/archive/perf/legacy_transitions.json`.
 
-| Pattern | Complexity | ~× faster (transitions/s) |
-| --- | ---: | ---: |
-| mapped | 100 | **~2,300×** |
-| mapped | 500 | **~190×** |
-| chained | 100 | **~600×** |
-| chained | 500 | **~640×** |
+## Reproduce on Linux
 
-**HTTP boundary:** IronFlow through the local API is still **roughly one to two orders of magnitude** above Prefect on this harness (e.g. mapped @100 ~**110×**), because the comparison is dominated by orchestration cost, not network latency to a remote cluster.
+From the repository root with uv and a Rust toolchain, create a separate
+environment for Prefect. Match Python patch versions across environments.
 
-## How to interpret this honestly
+```bash
+uv venv --python 3.12.14 /tmp/ironflow-prefect-ab
+uv pip install --python /tmp/ironflow-prefect-ab/bin/python 'prefect==3.9.9'
+uv run --locked --python 3.12.14 python benchmarks/compare_prefect_vs_ironflow.py \
+  --prefect-python /tmp/ironflow-prefect-ab/bin/python \
+  --pairs 6 --out /tmp/paired.json
+```
 
-1. **Units:** “Faster” here means **higher control-plane transition throughput** on **synthetic** flows, not shorter time for arbitrary Python work inside tasks.
-2. **Prefect baseline:** Numbers are for **local OSS** execution in this harness. Prefect Cloud, agents, and production tuning change the story.
-3. **Your code dominates:** If 99% of wall time is inside task bodies (database, APIs, CPU work), **end-to-end** speedup may be **modest** even when IronFlow is much faster at scheduling.
-4. **Subset product:** IronFlow does **not** implement full Prefect; faster orchestration only matters where you stay inside the supported subset ([Compatibility](compatibility.md)).
-
-## Regression tracking (IronFlow vs IronFlow)
-
-Contributors who compare IronFlow builds over time use the deterministic `perf_matrix.py` harness; methodology is documented in the repository at `docs/perf_methodology.md` (not required reading to **use** IronFlow).
+Keep the machine idle. Preserve every pair and report the spread. Prefect
+transitive dependencies are resolved at installation time. Use the separate
+`scripts/benchmark.py` matrix for IronFlow regression tracking.

@@ -50,3 +50,26 @@ def test_shared_workload_on_checkout(shape, tmp_path, monkeypatch):
         assert len(plane._tasks) == 12
     finally:
         close_plane(plane)
+
+
+def test_record_check_waits_for_distinct_completed_tasks(monkeypatch):
+    from types import SimpleNamespace
+    from unittest.mock import MagicMock
+
+    from benchmarks import compare_prefect_vs_ironflow as paired
+
+    def task(key, done):
+        return SimpleNamespace(id=key, state=SimpleNamespace(is_completed=lambda: done))
+
+    client = MagicMock()
+    client.__enter__.return_value = client
+    client.read_task_runs.side_effect = [
+        [task(1, True), task(1, True)],
+        [task(1, True), task(2, False)],
+        [task(1, True), task(2, True)],
+    ]
+    module = SimpleNamespace(get_client=lambda sync_client: client)
+    monkeypatch.setattr(paired, "import_module", lambda name: module)
+    monkeypatch.setattr(paired.time, "sleep", lambda seconds: None)
+    paired.wait_for_prefect_records(2)
+    assert client.read_task_runs.call_count == 3

@@ -18,7 +18,7 @@ Write flows the way you already know. IronFlow runs them **in-process** (no serv
 - **Rust control plane** — state machine, transition validation, and append-only history live in `rust-engine/`; Python stays a thin compatibility and I/O bridge.
 - **In-process first** — orchestration runs without an API. The HTTP server and Vite UI are optional.
 - **Local UI** — flow runs, logs, artifacts, and a **DAG + static forecast** view (aggregated fan-out vs per-task-run).
-- **Control-plane throughput** — on the synthetic in-repo A/B harness, in-process IronFlow is typically **two to three orders of magnitude** more transitions/s than local Prefect OSS on comparable toy flows. Task bodies (I/O, ML, ETL) are unchanged; read the [performance caveats](https://pppsdavid.github.io/rust-based-prefect/PERFORMANCE_OVERVIEW/).
+- **Local orchestration performance** — [paired flow measurements](https://pppsdavid.github.io/rust-based-prefect/PERFORMANCE_OVERVIEW/) compare 500 mapped tasks and a 100-task dependency chain with local Prefect OSS. These synthetic flows isolate scheduling overhead and do not predict time saved on I/O or model training.
 
 ## Install
 

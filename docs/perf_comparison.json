@@ -1,122 +1,314 @@
 [
   {
     "engine": "ironflow",
-    "flavor": "mapped",
-    "complexity": 100,
-    "startup_seconds": 2.499999936844688e-06,
-    "runtime_seconds": 0.004547699999420729,
-    "transition_events": 306,
-    "transitions_per_second": 67286.7603489626,
-    "notes": ""
-  },
-  {
-    "engine": "ironflow_http",
-    "flavor": "mapped",
-    "complexity": 100,
-    "startup_seconds": 2.2095417000000452,
-    "runtime_seconds": 0.09848669999973936,
-    "transition_events": 306,
-    "transitions_per_second": 3107.0185111371366,
-    "notes": ""
+    "version": "0.3.0",
+    "pair": 1,
+    "python": "3.12.14",
+    "samples": [
+      {
+        "shape": "map",
+        "tasks": 500,
+        "result": 125250,
+        "seconds": 1.5511795990000792
+      },
+      {
+        "shape": "chain",
+        "tasks": 100,
+        "result": 100,
+        "seconds": 0.3352294989999791
+      }
+    ],
+    "completed_including_warmups": 610,
+    "git_sha": "d8816142fb981f5c5f445961ef3a2922557302ca",
+    "ironflow_rustc": "rustc 1.101.0 (4fe83d837 2026-12-22)",
+    "workers": 8,
+    "os": "Linux-6.18.64-x86_64-with-glibc2.41",
+    "database": "sqlite"
   },
   {
     "engine": "prefect",
-    "flavor": "mapped",
-    "complexity": 100,
-    "startup_seconds": 6.118066300000464,
-    "runtime_seconds": 10.4309788999999,
-    "transition_events": 306,
-    "transitions_per_second": 29.335693508113888,
-    "notes": ""
+    "version": "3.9.9",
+    "pair": 1,
+    "python": "3.12.14",
+    "samples": [
+      {
+        "shape": "map",
+        "tasks": 500,
+        "result": 125250,
+        "seconds": 2.53626502599991
+      },
+      {
+        "shape": "chain",
+        "tasks": 100,
+        "result": 100,
+        "seconds": 0.9809764649999124
+      }
+    ],
+    "completed_including_warmups": 610,
+    "git_sha": "d8816142fb981f5c5f445961ef3a2922557302ca",
+    "ironflow_rustc": "rustc 1.101.0 (4fe83d837 2026-12-22)",
+    "workers": 8,
+    "os": "Linux-6.18.64-x86_64-with-glibc2.41",
+    "database": "sqlite"
+  },
+  {
+    "engine": "prefect",
+    "version": "3.9.9",
+    "pair": 2,
+    "python": "3.12.14",
+    "samples": [
+      {
+        "shape": "chain",
+        "tasks": 100,
+        "result": 100,
+        "seconds": 1.0080641210001886
+      },
+      {
+        "shape": "map",
+        "tasks": 500,
+        "result": 125250,
+        "seconds": 2.6796821350003484
+      }
+    ],
+    "completed_including_warmups": 610,
+    "git_sha": "d8816142fb981f5c5f445961ef3a2922557302ca",
+    "ironflow_rustc": "rustc 1.101.0 (4fe83d837 2026-12-22)",
+    "workers": 8,
+    "os": "Linux-6.18.64-x86_64-with-glibc2.41",
+    "database": "sqlite"
   },
   {
     "engine": "ironflow",
-    "flavor": "mapped",
-    "complexity": 500,
-    "startup_seconds": 0.00011250000079598976,
-    "runtime_seconds": 0.022411199999623932,
-    "transition_events": 1506,
-    "transitions_per_second": 67198.5435864778,
-    "notes": ""
-  },
-  {
-    "engine": "ironflow_http",
-    "flavor": "mapped",
-    "complexity": 500,
-    "startup_seconds": 2.0393637000006493,
-    "runtime_seconds": 0.4775638999999501,
-    "transition_events": 1506,
-    "transitions_per_second": 3153.504693298965,
-    "notes": ""
-  },
-  {
-    "engine": "prefect",
-    "flavor": "mapped",
-    "complexity": 500,
-    "startup_seconds": 6.116839399999662,
-    "runtime_seconds": 4.347023399999671,
-    "transition_events": 1506,
-    "transitions_per_second": 346.44395979099494,
-    "notes": ""
+    "version": "0.3.0",
+    "pair": 2,
+    "python": "3.12.14",
+    "samples": [
+      {
+        "shape": "chain",
+        "tasks": 100,
+        "result": 100,
+        "seconds": 0.3019560200000342
+      },
+      {
+        "shape": "map",
+        "tasks": 500,
+        "result": 125250,
+        "seconds": 1.503058981000322
+      }
+    ],
+    "completed_including_warmups": 610,
+    "git_sha": "d8816142fb981f5c5f445961ef3a2922557302ca",
+    "ironflow_rustc": "rustc 1.101.0 (4fe83d837 2026-12-22)",
+    "workers": 8,
+    "os": "Linux-6.18.64-x86_64-with-glibc2.41",
+    "database": "sqlite"
   },
   {
     "engine": "ironflow",
-    "flavor": "chained",
-    "complexity": 100,
-    "startup_seconds": 0.0011672999999063904,
-    "runtime_seconds": 0.003570100000615639,
-    "transition_events": 306,
-    "transitions_per_second": 85711.88480637304,
-    "notes": ""
-  },
-  {
-    "engine": "ironflow_http",
-    "flavor": "chained",
-    "complexity": 100,
-    "startup_seconds": 2.0407396000000517,
-    "runtime_seconds": 0.09372019999955228,
-    "transition_events": 306,
-    "transitions_per_second": 3265.037846712468,
-    "notes": ""
+    "version": "0.3.0",
+    "pair": 3,
+    "python": "3.12.14",
+    "samples": [
+      {
+        "shape": "map",
+        "tasks": 500,
+        "result": 125250,
+        "seconds": 1.5517987279999943
+      },
+      {
+        "shape": "chain",
+        "tasks": 100,
+        "result": 100,
+        "seconds": 0.33478526399994735
+      }
+    ],
+    "completed_including_warmups": 610,
+    "git_sha": "d8816142fb981f5c5f445961ef3a2922557302ca",
+    "ironflow_rustc": "rustc 1.101.0 (4fe83d837 2026-12-22)",
+    "workers": 8,
+    "os": "Linux-6.18.64-x86_64-with-glibc2.41",
+    "database": "sqlite"
   },
   {
     "engine": "prefect",
-    "flavor": "chained",
-    "complexity": 100,
-    "startup_seconds": 6.112867400000141,
-    "runtime_seconds": 2.1462854999999763,
-    "transition_events": 306,
-    "transitions_per_second": 142.57189921844198,
-    "notes": ""
+    "version": "3.9.9",
+    "pair": 3,
+    "python": "3.12.14",
+    "samples": [
+      {
+        "shape": "map",
+        "tasks": 500,
+        "result": 125250,
+        "seconds": 2.7161393000001226
+      },
+      {
+        "shape": "chain",
+        "tasks": 100,
+        "result": 100,
+        "seconds": 0.9646644270001161
+      }
+    ],
+    "completed_including_warmups": 610,
+    "git_sha": "d8816142fb981f5c5f445961ef3a2922557302ca",
+    "ironflow_rustc": "rustc 1.101.0 (4fe83d837 2026-12-22)",
+    "workers": 8,
+    "os": "Linux-6.18.64-x86_64-with-glibc2.41",
+    "database": "sqlite"
+  },
+  {
+    "engine": "prefect",
+    "version": "3.9.9",
+    "pair": 4,
+    "python": "3.12.14",
+    "samples": [
+      {
+        "shape": "chain",
+        "tasks": 100,
+        "result": 100,
+        "seconds": 1.062285693999911
+      },
+      {
+        "shape": "map",
+        "tasks": 500,
+        "result": 125250,
+        "seconds": 2.704832995000288
+      }
+    ],
+    "completed_including_warmups": 610,
+    "git_sha": "d8816142fb981f5c5f445961ef3a2922557302ca",
+    "ironflow_rustc": "rustc 1.101.0 (4fe83d837 2026-12-22)",
+    "workers": 8,
+    "os": "Linux-6.18.64-x86_64-with-glibc2.41",
+    "database": "sqlite"
   },
   {
     "engine": "ironflow",
-    "flavor": "chained",
-    "complexity": 500,
-    "startup_seconds": 0.0001615999999557971,
-    "runtime_seconds": 0.017534600000544742,
-    "transition_events": 1506,
-    "transitions_per_second": 85887.33133080957,
-    "notes": ""
+    "version": "0.3.0",
+    "pair": 4,
+    "python": "3.12.14",
+    "samples": [
+      {
+        "shape": "chain",
+        "tasks": 100,
+        "result": 100,
+        "seconds": 0.2888174990002881
+      },
+      {
+        "shape": "map",
+        "tasks": 500,
+        "result": 125250,
+        "seconds": 0.994215463999808
+      }
+    ],
+    "completed_including_warmups": 610,
+    "git_sha": "d8816142fb981f5c5f445961ef3a2922557302ca",
+    "ironflow_rustc": "rustc 1.101.0 (4fe83d837 2026-12-22)",
+    "workers": 8,
+    "os": "Linux-6.18.64-x86_64-with-glibc2.41",
+    "database": "sqlite"
   },
   {
-    "engine": "ironflow_http",
-    "flavor": "chained",
-    "complexity": 500,
-    "startup_seconds": 2.0728754000001572,
-    "runtime_seconds": 0.43446289999974397,
-    "transition_events": 1506,
-    "transitions_per_second": 3466.348910346286,
-    "notes": ""
+    "engine": "ironflow",
+    "version": "0.3.0",
+    "pair": 5,
+    "python": "3.12.14",
+    "samples": [
+      {
+        "shape": "map",
+        "tasks": 500,
+        "result": 125250,
+        "seconds": 1.4226291300001321
+      },
+      {
+        "shape": "chain",
+        "tasks": 100,
+        "result": 100,
+        "seconds": 0.27357895499972074
+      }
+    ],
+    "completed_including_warmups": 610,
+    "git_sha": "d8816142fb981f5c5f445961ef3a2922557302ca",
+    "ironflow_rustc": "rustc 1.101.0 (4fe83d837 2026-12-22)",
+    "workers": 8,
+    "os": "Linux-6.18.64-x86_64-with-glibc2.41",
+    "database": "sqlite"
   },
   {
     "engine": "prefect",
-    "flavor": "chained",
-    "complexity": 500,
-    "startup_seconds": 4.615195700000186,
-    "runtime_seconds": 11.145910299999741,
-    "transition_events": 1506,
-    "transitions_per_second": 135.11682397085457,
-    "notes": ""
+    "version": "3.9.9",
+    "pair": 5,
+    "python": "3.12.14",
+    "samples": [
+      {
+        "shape": "map",
+        "tasks": 500,
+        "result": 125250,
+        "seconds": 2.5640213720002976
+      },
+      {
+        "shape": "chain",
+        "tasks": 100,
+        "result": 100,
+        "seconds": 1.0371320570002354
+      }
+    ],
+    "completed_including_warmups": 610,
+    "git_sha": "d8816142fb981f5c5f445961ef3a2922557302ca",
+    "ironflow_rustc": "rustc 1.101.0 (4fe83d837 2026-12-22)",
+    "workers": 8,
+    "os": "Linux-6.18.64-x86_64-with-glibc2.41",
+    "database": "sqlite"
+  },
+  {
+    "engine": "prefect",
+    "version": "3.9.9",
+    "pair": 6,
+    "python": "3.12.14",
+    "samples": [
+      {
+        "shape": "chain",
+        "tasks": 100,
+        "result": 100,
+        "seconds": 1.0575126230000933
+      },
+      {
+        "shape": "map",
+        "tasks": 500,
+        "result": 125250,
+        "seconds": 2.8034311219998926
+      }
+    ],
+    "completed_including_warmups": 610,
+    "git_sha": "d8816142fb981f5c5f445961ef3a2922557302ca",
+    "ironflow_rustc": "rustc 1.101.0 (4fe83d837 2026-12-22)",
+    "workers": 8,
+    "os": "Linux-6.18.64-x86_64-with-glibc2.41",
+    "database": "sqlite"
+  },
+  {
+    "engine": "ironflow",
+    "version": "0.3.0",
+    "pair": 6,
+    "python": "3.12.14",
+    "samples": [
+      {
+        "shape": "chain",
+        "tasks": 100,
+        "result": 100,
+        "seconds": 0.27230941500010886
+      },
+      {
+        "shape": "map",
+        "tasks": 500,
+        "result": 125250,
+        "seconds": 1.0753945239998757
+      }
+    ],
+    "completed_including_warmups": 610,
+    "git_sha": "d8816142fb981f5c5f445961ef3a2922557302ca",
+    "ironflow_rustc": "rustc 1.101.0 (4fe83d837 2026-12-22)",
+    "workers": 8,
+    "os": "Linux-6.18.64-x86_64-with-glibc2.41",
+    "database": "sqlite"
   }
 ]
