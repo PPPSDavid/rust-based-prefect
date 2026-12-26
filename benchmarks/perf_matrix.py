@@ -9,7 +9,6 @@ import random
 import statistics
 import subprocess
 import sys
-import tempfile
 import threading
 import time
 from dataclasses import asdict, dataclass
@@ -28,42 +27,21 @@ if str(PYTHON_SHIM_SRC) not in sys.path:
 from prefect_compat.runtime import InMemoryControlPlane, RunState  # noqa: E402
 
 from benchmarks.cpu_task_micro import decorator_cpu_flow  # noqa: E402
+from benchmarks.native_matrix import (
+    benchmark_plane,
+    close_plane,
+    resolve_cli_paths,
+    runtime_metadata,
+    sample_directory,
+)  # noqa: E402
+from benchmarks.perf_compare import compare_metrics  # noqa: E402
+from benchmarks.perf_recipes import (  # noqa: E402
+    WorkloadRecipe,
+    _presets,
+    _recipe_catalog,
+)
 
 BASE_SEED = 20260416
-
-
-@dataclass(frozen=True)
-class WorkloadRecipe:
-    name: str
-    flow_count: int
-    tasks_per_flow: int
-    task_events_per_task: int
-    read_ratio: float
-    mixed: bool
-    cold_start: bool
-    sqlite_enabled: bool
-    # When set, ``_run_recipe_iteration`` runs the Prefect-compat ``@flow`` / ``@task`` path
-    # (including transition hooks) instead of raw control-plane calls. ``flow_count`` is
-    # timed iterations per sample; ``tasks_per_flow`` is warmup iterations before the timer.
-    decorator_hook_profile: str | None = None
-    # When set, run ``@flow`` with ``ThreadPoolTaskRunner`` map workloads (``tasks_per_flow`` = map width).
-    decorator_map_width: int | None = None
-    # When set, run ``@flow`` with N independent concurrent ``task.submit()`` calls (thread pool).
-    decorator_submit_width: int | None = None
-    # Subflow benchmark profile (inline depth, deploy wait chain, etc.).
-    subflow_profile: str | None = None
-    # Concurrent reader threads in mixed recipes (writers always use one thread).
-    mixed_reader_count: int = 1
-    # Exercise FSM batch APIs (task_pending/running/completed) instead of heartbeat events.
-    fsm_task_lifecycle: bool = False
-    # Global concurrency limit microbench profile (``concurrency`` CM or tagged map).
-    gcl_profile: str | None = None
-    # When set, microbench Rust ``resolve_flow_terminal_state`` over N synthetic children.
-    resolve_terminal_children: int | None = None
-    # CPU-bound ``cpu_burn`` bodies (GIL vs 3.14t / process-pool comparison).
-    cpu_bound: bool = False
-    # ``thread`` or ``process`` — only used when ``cpu_bound`` is true.
-    map_runner: str = "thread"
 
 
 @dataclass
@@ -173,389 +151,6 @@ def _git_sha() -> str:
     return proc.stdout.strip() if proc.returncode == 0 else "unknown"
 
 
-def _recipe_catalog() -> dict[str, WorkloadRecipe]:
-    return {
-        "small_narrow_few_write_cold": WorkloadRecipe(
-            name="small_narrow_few_write_cold",
-            flow_count=10,
-            tasks_per_flow=4,
-            task_events_per_task=1,
-            read_ratio=0.10,
-            mixed=False,
-            cold_start=True,
-            sqlite_enabled=True,
-        ),
-        "medium_wide_heavy_write_warm": WorkloadRecipe(
-            name="medium_wide_heavy_write_warm",
-            flow_count=50,
-            tasks_per_flow=20,
-            task_events_per_task=4,
-            read_ratio=0.15,
-            mixed=False,
-            cold_start=False,
-            sqlite_enabled=True,
-        ),
-        "large_wide_heavy_read_warm": WorkloadRecipe(
-            name="large_wide_heavy_read_warm",
-            flow_count=120,
-            tasks_per_flow=24,
-            task_events_per_task=3,
-            read_ratio=0.80,
-            mixed=False,
-            cold_start=False,
-            sqlite_enabled=True,
-        ),
-        "medium_narrow_heavy_mixed_warm": WorkloadRecipe(
-            name="medium_narrow_heavy_mixed_warm",
-            flow_count=40,
-            tasks_per_flow=8,
-            task_events_per_task=5,
-            read_ratio=0.50,
-            mixed=True,
-            cold_start=False,
-            sqlite_enabled=True,
-        ),
-        "medium_narrow_heavy_mixed_2readers_warm": WorkloadRecipe(
-            name="medium_narrow_heavy_mixed_2readers_warm",
-            flow_count=40,
-            tasks_per_flow=8,
-            task_events_per_task=5,
-            read_ratio=0.50,
-            mixed=True,
-            cold_start=False,
-            sqlite_enabled=True,
-            mixed_reader_count=2,
-        ),
-        "medium_narrow_fsm_batch_warm": WorkloadRecipe(
-            name="medium_narrow_fsm_batch_warm",
-            flow_count=40,
-            tasks_per_flow=8,
-            task_events_per_task=3,
-            read_ratio=0.20,
-            mixed=False,
-            cold_start=False,
-            sqlite_enabled=True,
-            fsm_task_lifecycle=True,
-        ),
-        "small_wide_few_mixed_cold": WorkloadRecipe(
-            name="small_wide_few_mixed_cold",
-            flow_count=15,
-            tasks_per_flow=16,
-            task_events_per_task=1,
-            read_ratio=0.50,
-            mixed=True,
-            cold_start=True,
-            sqlite_enabled=True,
-        ),
-        # Decorator-path microbench: baseline vs light no-op transition hooks on flow and/or task.
-        "micro_decorator_hooks_none": WorkloadRecipe(
-            name="micro_decorator_hooks_none",
-            flow_count=40,
-            tasks_per_flow=10,
-            task_events_per_task=0,
-            read_ratio=0.0,
-            mixed=False,
-            cold_start=True,
-            sqlite_enabled=True,
-            decorator_hook_profile="none",
-        ),
-        "micro_decorator_hooks_flow_noop": WorkloadRecipe(
-            name="micro_decorator_hooks_flow_noop",
-            flow_count=40,
-            tasks_per_flow=10,
-            task_events_per_task=0,
-            read_ratio=0.0,
-            mixed=False,
-            cold_start=True,
-            sqlite_enabled=True,
-            decorator_hook_profile="flow",
-        ),
-        "micro_decorator_hooks_task_noop": WorkloadRecipe(
-            name="micro_decorator_hooks_task_noop",
-            flow_count=40,
-            tasks_per_flow=10,
-            task_events_per_task=0,
-            read_ratio=0.0,
-            mixed=False,
-            cold_start=True,
-            sqlite_enabled=True,
-            decorator_hook_profile="task",
-        ),
-        "micro_decorator_hooks_both_noop": WorkloadRecipe(
-            name="micro_decorator_hooks_both_noop",
-            flow_count=40,
-            tasks_per_flow=10,
-            task_events_per_task=0,
-            read_ratio=0.0,
-            mixed=False,
-            cold_start=True,
-            sqlite_enabled=True,
-            decorator_hook_profile="both",
-        ),
-        "micro_map_threadpool_narrow": WorkloadRecipe(
-            name="micro_map_threadpool_narrow",
-            flow_count=20,
-            tasks_per_flow=2,
-            task_events_per_task=0,
-            read_ratio=0.0,
-            mixed=False,
-            cold_start=True,
-            sqlite_enabled=True,
-            decorator_map_width=10,
-        ),
-        "micro_map_threadpool_wide": WorkloadRecipe(
-            name="micro_map_threadpool_wide",
-            flow_count=10,
-            tasks_per_flow=1,
-            task_events_per_task=0,
-            read_ratio=0.0,
-            mixed=False,
-            cold_start=True,
-            sqlite_enabled=True,
-            decorator_map_width=100,
-        ),
-        "micro_submit_threadpool_narrow": WorkloadRecipe(
-            name="micro_submit_threadpool_narrow",
-            flow_count=20,
-            tasks_per_flow=2,
-            task_events_per_task=0,
-            read_ratio=0.0,
-            mixed=False,
-            cold_start=True,
-            sqlite_enabled=True,
-            decorator_submit_width=10,
-        ),
-        "micro_submit_threadpool_wide": WorkloadRecipe(
-            name="micro_submit_threadpool_wide",
-            flow_count=10,
-            tasks_per_flow=1,
-            task_events_per_task=0,
-            read_ratio=0.0,
-            mixed=False,
-            cold_start=True,
-            sqlite_enabled=True,
-            decorator_submit_width=100,
-        ),
-        "micro_map_cpu_threadpool": WorkloadRecipe(
-            name="micro_map_cpu_threadpool",
-            flow_count=4,
-            tasks_per_flow=1,
-            task_events_per_task=0,
-            read_ratio=0.0,
-            mixed=False,
-            cold_start=True,
-            sqlite_enabled=True,
-            decorator_map_width=8,
-            cpu_bound=True,
-            map_runner="thread",
-        ),
-        "micro_map_cpu_processpool": WorkloadRecipe(
-            name="micro_map_cpu_processpool",
-            flow_count=4,
-            tasks_per_flow=1,
-            task_events_per_task=0,
-            read_ratio=0.0,
-            mixed=False,
-            cold_start=True,
-            sqlite_enabled=True,
-            decorator_map_width=8,
-            cpu_bound=True,
-            map_runner="process",
-        ),
-        "micro_submit_cpu_threadpool": WorkloadRecipe(
-            name="micro_submit_cpu_threadpool",
-            flow_count=4,
-            tasks_per_flow=1,
-            task_events_per_task=0,
-            read_ratio=0.0,
-            mixed=False,
-            cold_start=True,
-            sqlite_enabled=True,
-            decorator_submit_width=8,
-            cpu_bound=True,
-            map_runner="thread",
-        ),
-        "gcl_cm_contention": WorkloadRecipe(
-            name="gcl_cm_contention",
-            flow_count=20,
-            tasks_per_flow=8,
-            task_events_per_task=0,
-            read_ratio=0.0,
-            mixed=False,
-            cold_start=True,
-            sqlite_enabled=True,
-            gcl_profile="cm_contention",
-        ),
-        "gcl_tag_map_cap": WorkloadRecipe(
-            name="gcl_tag_map_cap",
-            flow_count=10,
-            tasks_per_flow=16,
-            task_events_per_task=0,
-            read_ratio=0.0,
-            mixed=False,
-            cold_start=True,
-            sqlite_enabled=True,
-            gcl_profile="tag_map",
-        ),
-        "gcl_acquire_micro": WorkloadRecipe(
-            name="gcl_acquire_micro",
-            flow_count=200,
-            tasks_per_flow=1,
-            task_events_per_task=0,
-            read_ratio=0.0,
-            mixed=False,
-            cold_start=True,
-            sqlite_enabled=True,
-            gcl_profile="acquire_micro",
-        ),
-        "subflow_inline_depth_3": WorkloadRecipe(
-            name="subflow_inline_depth_3",
-            flow_count=3,
-            tasks_per_flow=10,
-            task_events_per_task=3,
-            read_ratio=0.0,
-            mixed=False,
-            cold_start=True,
-            sqlite_enabled=True,
-            subflow_profile="inline_depth",
-        ),
-        "subflow_deploy_wait_chain": WorkloadRecipe(
-            name="subflow_deploy_wait_chain",
-            flow_count=3,
-            tasks_per_flow=1,
-            task_events_per_task=3,
-            read_ratio=0.0,
-            mixed=False,
-            cold_start=True,
-            sqlite_enabled=True,
-            subflow_profile="deploy_wait_chain",
-        ),
-        "subflow_deploy_cross_pool": WorkloadRecipe(
-            name="subflow_deploy_cross_pool",
-            flow_count=1,
-            tasks_per_flow=3,
-            task_events_per_task=2,
-            read_ratio=0.0,
-            mixed=False,
-            cold_start=True,
-            sqlite_enabled=True,
-            subflow_profile="deploy_cross_pool",
-        ),
-        "subflow_fire_forget_burst": WorkloadRecipe(
-            name="subflow_fire_forget_burst",
-            flow_count=50,
-            tasks_per_flow=1,
-            task_events_per_task=3,
-            read_ratio=0.0,
-            mixed=False,
-            cold_start=True,
-            sqlite_enabled=True,
-            subflow_profile="fire_forget_burst",
-        ),
-        "subflow_cancel_propagation": WorkloadRecipe(
-            name="subflow_cancel_propagation",
-            flow_count=5,
-            tasks_per_flow=1,
-            task_events_per_task=2,
-            read_ratio=0.0,
-            mixed=False,
-            cold_start=True,
-            sqlite_enabled=True,
-            subflow_profile="cancel_propagation",
-        ),
-        "subflow_query_dag_nested": WorkloadRecipe(
-            name="subflow_query_dag_nested",
-            flow_count=3,
-            tasks_per_flow=25,
-            task_events_per_task=1,
-            read_ratio=0.0,
-            mixed=False,
-            cold_start=False,
-            sqlite_enabled=True,
-            subflow_profile="query_dag_nested",
-        ),
-        "resolve_terminal_micro": WorkloadRecipe(
-            name="resolve_terminal_micro",
-            flow_count=200,
-            tasks_per_flow=64,
-            task_events_per_task=0,
-            read_ratio=0.0,
-            mixed=False,
-            cold_start=True,
-            sqlite_enabled=True,
-            resolve_terminal_children=64,
-        ),
-    }
-
-
-def _presets() -> dict[str, list[str]]:
-    return {
-        "lite": [
-            "small_narrow_few_write_cold",
-            "medium_narrow_heavy_mixed_warm",
-        ],
-        "pr": [
-            "small_narrow_few_write_cold",
-            "medium_wide_heavy_write_warm",
-            "medium_narrow_heavy_mixed_warm",
-        ],
-        "hook_micro": [
-            "micro_decorator_hooks_none",
-            "micro_decorator_hooks_flow_noop",
-            "micro_decorator_hooks_task_noop",
-            "micro_decorator_hooks_both_noop",
-        ],
-        "flow_map": [
-            "micro_map_threadpool_narrow",
-            "micro_map_threadpool_wide",
-        ],
-        "flow_submit": [
-            "micro_submit_threadpool_narrow",
-            "micro_submit_threadpool_wide",
-        ],
-        "cpu_task": [
-            "micro_map_cpu_threadpool",
-            "micro_map_cpu_processpool",
-            "micro_submit_cpu_threadpool",
-        ],
-        "concurrency": [
-            "medium_narrow_fsm_batch_warm",
-            "medium_narrow_heavy_mixed_2readers_warm",
-        ],
-        "gcl": [
-            "gcl_acquire_micro",
-            "gcl_cm_contention",
-            "gcl_tag_map_cap",
-        ],
-        "subflow_lite": [
-            "subflow_inline_depth_3",
-            "subflow_deploy_wait_chain",
-            "subflow_query_dag_nested",
-        ],
-        "subflow": [
-            "subflow_inline_depth_3",
-            "subflow_deploy_wait_chain",
-            "subflow_deploy_cross_pool",
-            "subflow_fire_forget_burst",
-            "subflow_cancel_propagation",
-            "subflow_query_dag_nested",
-        ],
-        "final_state": [
-            "resolve_terminal_micro",
-        ],
-        "full": [
-            k
-            for k in _recipe_catalog().keys()
-            if not k.startswith("micro_decorator_hooks_")
-            and not k.startswith("micro_map_")
-            and not k.startswith("micro_submit_")
-            and not k.startswith("subflow_")
-            and not k.startswith("gcl_")
-            and not k.startswith("resolve_terminal_")
-        ],
-    }
-
-
 def parse_recipe_list(raw: str) -> list[str]:
     return [value.strip() for value in raw.split(",") if value.strip()]
 
@@ -597,7 +192,10 @@ def extract_matrix_compare_key(payload: dict[str, Any]) -> str:
     if isinstance(recipes, list) and recipes:
         return canonical_matrix_compare_key([str(x) for x in recipes])
     names: list[str] = []
-    for row in payload.get("aggregates", []):
+    aggregates = payload.get("aggregates")
+    if not isinstance(aggregates, list):
+        return "unknown"
+    for row in aggregates:
         if isinstance(row, dict) and row.get("recipe") is not None:
             names.append(str(row["recipe"]))
     if not names:
@@ -628,6 +226,8 @@ def load_matrix_run_json(path: Path) -> dict[str, Any]:
         )
     if not isinstance(raw, dict):
         raise ValueError(f"{path}: expected JSON object, got {type(raw).__name__}")
+    if not isinstance(raw.get("aggregates"), list):
+        raise ValueError(f"{path}: expected a perf_matrix run with aggregates")
     return raw
 
 
@@ -648,27 +248,6 @@ def _timed_call(
 def _noop_transition_hook(_ctx: Any) -> None:
     """Light user hook body for perf-matrix decorator microbench."""
     return None
-
-
-def _close_plane_footprint(plane: InMemoryControlPlane) -> None:
-    """Close SQLite + native engine resources (Windows-safe tempdir teardown)."""
-    conn = getattr(plane, "_sqlite_conn", None)
-    if conn is not None:
-        try:
-            conn.close()
-        except Exception:
-            pass
-    bridge = getattr(plane, "_rust_fsm_bridge", None)
-    handle = int(getattr(plane, "_rust_fsm_handle", 0) or 0)
-    if bridge is not None and handle:
-        try:
-            bridge.engine_free(handle)
-        except Exception:
-            pass
-        try:
-            setattr(plane, "_rust_fsm_handle", 0)
-        except Exception:
-            pass
 
 
 def _run_decorator_hook_micro_iteration(
@@ -694,16 +273,17 @@ def _run_decorator_hook_micro_iteration(
     latencies: dict[str, list[float]] = {}
     notes: list[str] = [f"decorator_hook_micro profile={profile}"]
 
-    with tempfile.TemporaryDirectory(prefix="perf-matrix-hooks-") as td:
+    with sample_directory(prefix="perf-matrix-hooks-") as (td, cleanup):
         history_path = Path(td) / "history.jsonl"
         db_path = history_path.with_suffix(".db")
         if not recipe.sqlite_enabled:
             history_path = None
             db_path = Path(td) / "unused.db"
 
-        plane = InMemoryControlPlane(
+        plane = benchmark_plane(
             history_path=str(history_path) if history_path else None
         )
+        cleanup.callback(close_plane, plane)
         sqlite_before = float(db_path.stat().st_size) if db_path.exists() else 0.0
         wal_path = db_path.with_suffix(".db-wal")
         wal_before = float(wal_path.stat().st_size) if wal_path.exists() else 0.0
@@ -782,7 +362,6 @@ def _run_decorator_hook_micro_iteration(
         wal_after = float(wal_path.stat().st_size) if wal_path.exists() else wal_before
 
         events = len(plane.events())
-        _close_plane_footprint(plane)
 
     counts = {
         "flows_created": iterations,
@@ -850,16 +429,17 @@ def _run_decorator_map_micro_iteration(
     if recipe.cpu_bound:
         notes.append(f"cpu_bound runner={recipe.map_runner}")
 
-    with tempfile.TemporaryDirectory(prefix="perf-matrix-map-") as td:
+    with sample_directory(prefix="perf-matrix-map-") as (td, cleanup):
         history_path = Path(td) / "history.jsonl"
         db_path = history_path.with_suffix(".db")
         if not recipe.sqlite_enabled:
             history_path = None
             db_path = Path(td) / "unused.db"
 
-        plane = InMemoryControlPlane(
+        plane = benchmark_plane(
             history_path=str(history_path) if history_path else None
         )
+        cleanup.callback(close_plane, plane)
         sqlite_before = float(db_path.stat().st_size) if db_path.exists() else 0.0
         wal_path = db_path.with_suffix(".db-wal")
         wal_before = float(wal_path.stat().st_size) if wal_path.exists() else 0.0
@@ -954,7 +534,6 @@ def _run_decorator_map_micro_iteration(
 
         events = len(plane.events())
         _ = events
-        _close_plane_footprint(plane)
 
     return RecipeRunSample(
         recipe=recipe.name,
@@ -975,7 +554,7 @@ def _run_decorator_submit_micro_iteration(
     seed: int,
     warmup: bool,
 ) -> RecipeRunSample:
-    """Benchmark N independent concurrent ``task.submit()`` calls (Rust FSM + thread pool).
+    """Benchmark reference flows or N independent concurrent ``task.submit()`` calls (Rust FSM + thread pool).
 
     Exercises coordinating-thread create / PENDING→RUNNING (batched Rust persist) and
     lock-serialized COMPLETED transitions from worker threads via ``record_task_event``.
@@ -985,23 +564,28 @@ def _run_decorator_submit_micro_iteration(
     iterations = max(1, int(recipe.flow_count))
     warmup_iters = max(0, int(recipe.tasks_per_flow))
     submit_width = max(1, int(recipe.decorator_submit_width or 1))
-    if warmup:
+    if recipe.reference_flow:
+        submit_width = recipe.tasks_per_flow
+        warmup_iters = 0
+    elif warmup:
         iterations = max(2, iterations // 4)
         warmup_iters = max(1, warmup_iters // 2)
 
     latencies: dict[str, list[float]] = {}
-    notes: list[str] = [f"decorator_submit_micro width={submit_width}"]
+    metric = f"decorator_{recipe.reference_flow or 'submit'}_micro"
+    notes: list[str] = [f"{metric} width={submit_width}"]
 
-    with tempfile.TemporaryDirectory(prefix="perf-matrix-submit-") as td:
+    with sample_directory(prefix="perf-matrix-submit-") as (td, cleanup):
         history_path = Path(td) / "history.jsonl"
         db_path = history_path.with_suffix(".db")
         if not recipe.sqlite_enabled:
             history_path = None
             db_path = Path(td) / "unused.db"
 
-        plane = InMemoryControlPlane(
+        plane = benchmark_plane(
             history_path=str(history_path) if history_path else None
         )
+        cleanup.callback(close_plane, plane)
         rust_active = bool(plane._rust_fsm_active())
         notes.append(f"rust_fsm={'1' if rust_active else '0'}")
         sqlite_before = float(db_path.stat().st_size) if db_path.exists() else 0.0
@@ -1037,7 +621,15 @@ def _run_decorator_submit_micro_iteration(
                 )
             )
             def sample() -> int:
-                futs = [inc.submit(i) for i in range(submit_width)]
+                if recipe.reference_flow == "chain":
+                    previous = inc.submit(0)
+                    for _ in range(1, submit_width):
+                        previous = inc.submit(previous, wait_for=[previous])
+                    return previous.result()
+                if recipe.reference_flow == "map":
+                    futs = inc.map(range(submit_width))
+                else:
+                    futs = [inc.submit(i) for i in range(submit_width)]
                 wait(futs)
                 return sum(f.result() for f in futs)
 
@@ -1048,8 +640,18 @@ def _run_decorator_submit_micro_iteration(
         per_ms: list[float] = []
         for _ in range(iterations):
             t0 = time.perf_counter()
-            sample()
+            result = sample()
             per_ms.append((time.perf_counter() - t0) * 1000.0)
+            if not recipe.cpu_bound:
+                expected = (
+                    submit_width
+                    if recipe.reference_flow == "chain"
+                    else submit_width * (submit_width + 1) // 2
+                )
+                if result != expected:
+                    raise ValueError(
+                        f"{recipe.name} returned {result}, expected {expected}"
+                    )
         wall_seconds = time.perf_counter() - wall_start
 
         after_proc = _process_snapshot()
@@ -1074,7 +676,7 @@ def _run_decorator_submit_micro_iteration(
             "transitions_per_sec": 0.0,
             "task_events_per_sec": 0.0,
         }
-        latency_ms = {"decorator_submit_micro.invocation_ms": _latency_stats_ms(per_ms)}
+        latency_ms = {f"{metric}.invocation_ms": _latency_stats_ms(per_ms)}
         process = {
             "cpu_seconds_used": max(
                 0.0, after_proc.cpu_seconds - before_proc.cpu_seconds
@@ -1097,7 +699,6 @@ def _run_decorator_submit_micro_iteration(
 
         events = len(plane.events())
         _ = events
-        _close_plane_footprint(plane)
 
     return RecipeRunSample(
         recipe=recipe.name,
@@ -1134,10 +735,11 @@ def _run_gcl_iteration(
         workers = max(1, workers // 2)
 
     notes: list[str] = [f"gcl_profile={profile}"]
-    with tempfile.TemporaryDirectory(prefix="perf-matrix-gcl-") as td:
+    with sample_directory(prefix="perf-matrix-gcl-") as (td, cleanup):
         history_path = Path(td) / "history.jsonl"
         db_path = history_path.with_suffix(".db")
-        plane = InMemoryControlPlane(history_path=str(history_path))
+        plane = benchmark_plane(history_path=str(history_path))
+        cleanup.callback(close_plane, plane)
         sqlite_before = float(db_path.stat().st_size) if db_path.exists() else 0.0
         wal_path = db_path.with_suffix(".db-wal")
         wal_before = float(wal_path.stat().st_size) if wal_path.exists() else 0.0
@@ -1231,7 +833,6 @@ def _run_gcl_iteration(
             float(db_path.stat().st_size) if db_path.exists() else sqlite_before
         )
         wal_after = float(wal_path.stat().st_size) if wal_path.exists() else wal_before
-        _close_plane_footprint(plane)
 
     counts = {
         "flows_created": flows_created,
@@ -1289,10 +890,11 @@ def _run_resolve_terminal_iteration(
     latencies: dict[str, list[float]] = {}
     notes = [f"resolve_terminal_children={n_children}"]
 
-    with tempfile.TemporaryDirectory(prefix="perf-matrix-resolve-") as td:
+    with sample_directory(prefix="perf-matrix-resolve-") as (td, cleanup):
         history_path = Path(td) / "history.jsonl"
         db_path = history_path.with_suffix(".db")
-        plane = InMemoryControlPlane(history_path=str(history_path))
+        plane = benchmark_plane(history_path=str(history_path))
+        cleanup.callback(close_plane, plane)
         sqlite_before = float(db_path.stat().st_size) if db_path.exists() else 0.0
         wal_path = db_path.with_suffix(".db-wal")
         wal_before = float(wal_path.stat().st_size) if wal_path.exists() else 0.0
@@ -1400,23 +1002,17 @@ def _run_subflow_iteration(
 
     latencies: dict[str, list[float]] = {}
     notes: list[str] = [f"subflow profile={profile}"]
-    isolated_deploy = profile in {
-        "deploy_wait_chain",
-        "deploy_cross_pool",
-        "fire_forget_burst",
-        "cancel_propagation",
-    }
-
-    with tempfile.TemporaryDirectory(prefix="perf-matrix-subflow-") as td:
+    with sample_directory(prefix="perf-matrix-subflow-") as (td, cleanup):
         history_path = Path(td) / "history.jsonl"
         db_path = history_path.with_suffix(".db")
-        if not recipe.sqlite_enabled or isolated_deploy:
+        if not recipe.sqlite_enabled:
             history_path = None
             db_path = Path(td) / "unused.db"
 
-        plane = InMemoryControlPlane(
+        plane = benchmark_plane(
             history_path=str(history_path) if history_path else None
         )
+        cleanup.callback(close_plane, plane)
         sqlite_before = float(db_path.stat().st_size) if db_path.exists() else 0.0
         wal_path = db_path.with_suffix(".db-wal")
         wal_before = float(wal_path.stat().st_size) if wal_path.exists() else 0.0
@@ -1443,18 +1039,12 @@ def _run_subflow_iteration(
         )
         wal_after = float(wal_path.stat().st_size) if wal_path.exists() else wal_before
         events = len(plane.events())
-        _close_plane_footprint(plane)
-        from prefect_compat import set_control_plane
-
-        set_control_plane(
-            InMemoryControlPlane(history_path=str(Path(td) / "teardown.jsonl"))
-        )
 
     counts = {
         "flows_created": int(profile_counts.get("flows_created", 0)),
-        "tasks_created": 0,
+        "tasks_created": int(profile_counts.get("tasks_created", 0)),
         "flow_transitions": 0,
-        "task_events_recorded": events,
+        "events": events,
         "read_queries": int(profile_counts.get("read_queries", 0)),
     }
     for key, value in profile_counts.items():
@@ -1465,9 +1055,11 @@ def _run_subflow_iteration(
         "flows_per_sec": counts["flows_created"] / wall_seconds
         if wall_seconds
         else 0.0,
-        "tasks_per_sec": 0.0,
-        "transitions_per_sec": events / wall_seconds if wall_seconds else 0.0,
-        "task_events_per_sec": events / wall_seconds if wall_seconds else 0.0,
+        "tasks_per_sec": counts["tasks_created"] / wall_seconds
+        if wall_seconds
+        else 0.0,
+        "transitions_per_sec": 0.0,
+        "events_per_sec": events / wall_seconds if wall_seconds else 0.0,
     }
     latency_ms = {
         key: _latency_stats_ms(values) for key, values in latencies.items() if values
@@ -1615,11 +1207,11 @@ def _run_mixed_concurrent(
     reader_count = max(1, recipe.mixed_reader_count)
     reads_per_reader = max(1, read_iterations // reader_count)
     extra_reads = max(0, read_iterations - reads_per_reader * reader_count)
-    stop = threading.Event()
+    seeds = [rng.randint(0, 2**31) for _ in range(reader_count)]
 
     def writer() -> None:
         for i in range(write_iterations):
-            if stop.is_set() or shared_flow_id is None:
+            if shared_flow_id is None:
                 break
             task = _timed_call(
                 latencies,
@@ -1650,24 +1242,19 @@ def _run_mixed_concurrent(
         _measure_read_queries(
             plane,
             flow_ids,
-            random.Random(rng.randint(0, 2**31)),
+            random.Random(seeds[reader_idx]),
             latencies,
             local_reads,
         )
         with lock:
             counts["read_queries"] += local_reads
 
-    wt = threading.Thread(target=writer, name="perf-writer")
-    reader_threads = [
-        threading.Thread(target=reader, args=(idx,), name=f"perf-reader-{idx}")
-        for idx in range(reader_count)
-    ]
-    wt.start()
-    for rt in reader_threads:
-        rt.start()
-    wt.join()
-    for rt in reader_threads:
-        rt.join()
+    # Re-raise worker failures instead of reporting partial work as a speedup.
+    with concurrent.futures.ThreadPoolExecutor(max_workers=reader_count + 1) as pool:
+        futures = [pool.submit(writer)]
+        futures.extend(pool.submit(reader, idx) for idx in range(reader_count))
+        for future in futures:
+            future.result()
 
 
 def _run_recipe_iteration(
@@ -1679,7 +1266,7 @@ def _run_recipe_iteration(
         return _run_decorator_hook_micro_iteration(recipe, seed, warmup)
     if recipe.decorator_map_width is not None:
         return _run_decorator_map_micro_iteration(recipe, seed, warmup)
-    if recipe.decorator_submit_width is not None:
+    if recipe.decorator_submit_width is not None or recipe.reference_flow is not None:
         return _run_decorator_submit_micro_iteration(recipe, seed, warmup)
     if recipe.gcl_profile is not None:
         return _run_gcl_iteration(recipe, seed, warmup)
@@ -1699,14 +1286,14 @@ def _run_recipe_iteration(
     }
     notes: list[str] = []
 
-    with tempfile.TemporaryDirectory(prefix="perf-matrix-") as td:
+    with sample_directory(prefix="perf-matrix-") as (td, cleanup):
         history_path = Path(td) / "history.jsonl"
         db_path = history_path.with_suffix(".db")
         if not recipe.sqlite_enabled:
             history_path = None
             db_path = Path(td) / "unused.db"
 
-        plane = InMemoryControlPlane(
+        plane = benchmark_plane(
             history_path=str(history_path) if history_path else None
         )
         try:
@@ -1809,7 +1396,7 @@ def _run_recipe_iteration(
                 else wal_before
             )
         finally:
-            _close_plane_footprint(plane)
+            close_plane(plane)
 
         total_writes = (
             counts["flows_created"]
@@ -1886,13 +1473,15 @@ def _run_recipe_task(
     recipe = catalog[recipe_name]
     local_samples: list[dict[str, Any]] = []
     measured: list[RecipeRunSample] = []
+    # Process-local string hashes vary across workers and Python invocations.
+    offset = random.Random(recipe_name).randrange(997)
     for warmup_idx in range(warmups):
-        warm_seed = seed + (warmup_idx + 1) * 1000 + abs(hash(recipe_name)) % 997
+        warm_seed = seed + (warmup_idx + 1) * 1000 + offset
         warm_sample = _run_recipe_iteration(recipe, warm_seed, warmup=True)
         warm_sample.iteration = warmup_idx + 1
         local_samples.append(asdict(warm_sample))
     for rep in range(repetitions):
-        rep_seed = seed + (rep + 1) + abs(hash(recipe_name)) % 997
+        rep_seed = seed + (rep + 1) + offset
         sample = _run_recipe_iteration(recipe, rep_seed, warmup=False)
         sample.iteration = rep + 1
         measured.append(sample)
@@ -1964,34 +1553,6 @@ def aggregate_recipe(
     )
 
 
-def _safe_path_get(payload: dict[str, Any], path: str) -> float:
-    node: Any = payload
-    for token in path.split("."):
-        if not isinstance(node, dict) or token not in node:
-            return 0.0
-        node = node[token]
-    if isinstance(node, (int, float)):
-        return float(node)
-    return 0.0
-
-
-def flatten_aggregate(aggregate: RecipeAggregate) -> dict[str, float]:
-    flat: dict[str, float] = {
-        "wall_clock_seconds.p95": aggregate.wall_clock_seconds["p95"],
-    }
-    for key, stats in aggregate.throughput.items():
-        flat[f"throughput.{key}.median"] = stats["median"]
-        flat[f"throughput.{key}.p95"] = stats["p95"]
-    for op, stats in aggregate.latency_ms.items():
-        flat[f"latency_ms.{op}.p95"] = stats["p95"]
-        flat[f"latency_ms.{op}.p99"] = stats["p99"]
-    for key, stats in aggregate.process.items():
-        flat[f"process.{key}.p95"] = stats["p95"]
-    for key, stats in aggregate.sqlite.items():
-        flat[f"sqlite.{key}.p95"] = stats["p95"]
-    return flat
-
-
 def compare_runs(
     baseline: dict[str, Any],
     candidate: dict[str, Any],
@@ -1999,70 +1560,24 @@ def compare_runs(
 ) -> dict[str, Any]:
     base_key = extract_matrix_compare_key(baseline)
     cand_key = extract_matrix_compare_key(candidate)
-    if base_key != cand_key:
+    try:
+        if base_key != cand_key:
+            raise ValueError(
+                f"Benchmark mode mismatch: baseline {base_key}, candidate {cand_key}."
+            )
+        comparisons = compare_metrics(baseline, candidate, thresholds)
+    except ValueError as exc:
         return {
             "pass": False,
             "compatible": False,
             "compare_skipped": True,
-            "reason": (
-                "Benchmark mode mismatch: baseline and candidate are not comparable. "
-                f"Baseline is {describe_matrix_compare_key(base_key)} (`{base_key}`), "
-                f"candidate is {describe_matrix_compare_key(cand_key)} (`{cand_key}`). "
-                "Capture a new baseline JSON using the same preset or the same `--recipes` list "
-                "as the candidate run, then compare again."
-            ),
+            "reason": str(exc),
             "baseline_compare_key": base_key,
             "candidate_compare_key": cand_key,
             "regressions": [],
             "comparisons": [],
         }
-
-    baseline_rows = {row["recipe"]: row for row in baseline.get("aggregates", [])}
-    candidate_rows = {row["recipe"]: row for row in candidate.get("aggregates", [])}
-    all_recipes = sorted(set(baseline_rows) | set(candidate_rows))
-    regressions: list[dict[str, Any]] = []
-    comparisons: list[dict[str, Any]] = []
-
-    for recipe in all_recipes:
-        base = baseline_rows.get(recipe)
-        cand = candidate_rows.get(recipe)
-        if base is None or cand is None:
-            regressions.append(
-                {
-                    "recipe": recipe,
-                    "metric": "missing_recipe",
-                    "detail": "recipe missing in one side",
-                    "regression": True,
-                }
-            )
-            continue
-        flat_base = flatten_aggregate(RecipeAggregate(**base))
-        flat_cand = flatten_aggregate(RecipeAggregate(**cand))
-        for metric, threshold in thresholds.items():
-            b = flat_base.get(metric, 0.0)
-            c = flat_cand.get(metric, 0.0)
-            if b <= 0:
-                continue
-            delta_pct = ((c - b) / b) * 100.0
-            better_is_higher = metric.startswith("throughput.")
-            regression = (
-                delta_pct < (-threshold * 100.0)
-                if better_is_higher
-                else delta_pct > (threshold * 100.0)
-            )
-            row = {
-                "recipe": recipe,
-                "metric": metric,
-                "baseline": b,
-                "candidate": c,
-                "delta_pct": delta_pct,
-                "threshold_pct": threshold * 100.0,
-                "regression": regression,
-            }
-            comparisons.append(row)
-            if regression:
-                regressions.append(row)
-
+    regressions = [row for row in comparisons if row["regression"]]
     return {
         "pass": len(regressions) == 0,
         "compatible": True,
@@ -2083,9 +1598,9 @@ def build_compare_markdown(
         lines = [
             "# Performance Regression Report",
             "",
-            f"- Baseline: `{baseline_path.as_posix()}`",
-            f"- Candidate: `{candidate_path.as_posix()}`",
-            "- Status: `SKIP` (incompatible benchmark mode)",
+            f"- Baseline: `{baseline_path.name}`",
+            f"- Candidate: `{candidate_path.name}`",
+            "- Status: `SKIP` (incompatible runs)",
             "",
             "## Compare not run",
             "",
@@ -2096,8 +1611,7 @@ def build_compare_markdown(
             f"| Baseline | `{compare_result.get('baseline_compare_key', '')}` |",
             f"| Candidate | `{compare_result.get('candidate_compare_key', '')}` |",
             "",
-            "Capture a baseline with `perf_matrix.py run` using the **same** `--preset` or **same** "
-            "`--recipes` list as the candidate, then re-run `compare`.",
+            "Use matching workloads, environments and valid metrics, then re-run `compare`.",
             "",
         ]
         return "\n".join(lines) + "\n"
@@ -2105,8 +1619,8 @@ def build_compare_markdown(
     lines = [
         "# Performance Regression Report",
         "",
-        f"- Baseline: `{baseline_path.as_posix()}`",
-        f"- Candidate: `{candidate_path.as_posix()}`",
+        f"- Baseline: `{baseline_path.name}`",
+        f"- Candidate: `{candidate_path.name}`",
         f"- Benchmark mode: `{compare_result.get('baseline_compare_key', '')}`",
         f"- Status: `{'PASS' if compare_result['pass'] else 'FAIL'}`",
         "",
@@ -2117,9 +1631,6 @@ def build_compare_markdown(
     ]
     if compare_result["regressions"]:
         for row in compare_result["regressions"]:
-            if row.get("metric") == "missing_recipe":
-                lines.append(f"| {row['recipe']} | missing_recipe | - | - | - | - |")
-                continue
             lines.append(
                 f"| {row['recipe']} | {row['metric']} | {row['baseline']:.3f} | {row['candidate']:.3f} | "
                 f"{row['delta_pct']:.2f}% | {row['threshold_pct']:.2f}% |"
@@ -2148,6 +1659,13 @@ def run_suite(
 ) -> dict[str, Any]:
     samples: list[dict[str, Any]] = []
     aggregates: list[dict[str, Any]] = []
+
+    with sample_directory(prefix="perf-matrix-probe-") as (td, cleanup):
+        probe = benchmark_plane(str(Path(td) / "probe.jsonl"))
+        try:
+            runtime = runtime_metadata(probe)
+        finally:
+            close_plane(probe)
 
     if jobs <= 1:
         for recipe_name in recipes:
@@ -2180,7 +1698,8 @@ def run_suite(
             "timestamp_utc": datetime.now(UTC).isoformat(),
             "git_sha": _git_sha(),
             "python_version": platform.python_version(),
-            "rust_version": "unknown",
+            **runtime,
+            "workload_config": {item["recipe"]: item["params"] for item in aggregates},
             "os": platform.platform(),
             "seed": seed,
             "repetitions": repetitions,
@@ -2205,39 +1724,56 @@ def build_run_markdown(payload: dict[str, Any], out_json: Path) -> str:
         f"- OS: `{meta.get('os', '')}`",
         f"- Python: `{meta.get('python_version', '')}`",
     ]
+    if meta.get("build_profile"):
+        lines.extend(
+            [
+                f"- Rust: `{meta['rust_version']}`, profile `{meta['build_profile']}` on `{meta['architecture']}`",
+                f"- Store: `{meta['persistence_backend']}`, Rust FSM active: `{meta['rust_fsm_active']}`",
+                f"- Samples: {meta['repetitions']} measured, {meta['warmups']} warmups, {meta['jobs']} worker(s), seed {meta['seed']}",
+            ]
+        )
     if meta.get("matrix_compare_key"):
         lines.append(
-            f"- Benchmark mode: `{meta.get('matrix_mode', '')}` (`{meta.get('matrix_compare_key', '')}`)"
+            f"- Benchmark mode: {meta.get('matrix_mode', '')} (`{meta.get('matrix_compare_key', '')}`)"
         )
     lines.extend(
         [
-            f"- Raw JSON: `{out_json.as_posix()}`",
+            f"- Raw JSON: `{out_json.name}`",
             "",
             "## Recipe Results",
             "",
-            "| Recipe | Wall p95 (s) | Throughput transitions/s p95 | p95 create flow (ms) | p95 create task (ms) | p95 set flow state (ms) | p95 record task event (ms) | p95 read query (ms) | CPU sec p95 | RSS delta p95 (bytes) |",
-            "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
+            "| Recipe | Wall median (s) | Wall p95 (s) | Transitions/s median | p95 create flow (ms) | p95 create task (ms) | p95 set flow state (ms) | p95 record task event (ms) | p95 read query (ms) | CPU sec p95 | RSS delta p95 (bytes) |",
+            "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
         ]
     )
-    for row in payload.get("aggregates", []):
+    aggregates = payload.get("aggregates")
+    if not isinstance(aggregates, list):
+        return "unknown"
+    for row in aggregates:
         latency = row.get("latency_ms", {})
-        read_p95 = max(
-            float(latency.get("query.list_flow_runs", {}).get("p95", 0.0)),
-            float(latency.get("query.list_task_runs", {}).get("p95", 0.0)),
-            float(latency.get("query.list_events", {}).get("p95", 0.0)),
-            float(latency.get("query.get_flow_run_detail", {}).get("p95", 0.0)),
-        )
-        lines.append(
-            f"| {row['recipe']} | {row['wall_clock_seconds']['p95']:.3f} | "
-            f"{row['throughput'].get('transitions_per_sec', {}).get('p95', 0.0):.2f} | "
-            f"{latency.get('create_flow', {}).get('p95', 0.0):.3f} | "
-            f"{latency.get('create_task', {}).get('p95', 0.0):.3f} | "
-            f"{latency.get('set_flow_state', {}).get('p95', 0.0):.3f} | "
-            f"{latency.get('record_task_event', {}).get('p95', 0.0):.3f} | "
-            f"{read_p95:.3f} | "
-            f"{row['process'].get('cpu_seconds_used', {}).get('p95', 0.0):.3f} | "
-            f"{row['process'].get('rss_bytes_delta', {}).get('p95', 0.0):.0f} |"
-        )
+        reads = [
+            stats["p95"] for op, stats in latency.items() if op.startswith("query.")
+        ]
+        transitions = row["throughput"].get("transitions_per_sec", {}).get("median")
+        cells = [
+            row["recipe"],
+            f"{row['wall_clock_seconds']['median']:.4f}",
+            f"{row['wall_clock_seconds']['p95']:.4f}",
+            f"{transitions:.2f}" if transitions else "—",
+            *(
+                f"{latency[op]['p95']:.3f}" if op in latency else "—"
+                for op in (
+                    "create_flow",
+                    "create_task",
+                    "set_flow_state",
+                    "record_task_event",
+                )
+            ),
+            f"{max(reads):.3f}" if reads else "—",
+            f"{row['process']['cpu_seconds_used']['p95']:.3f}",
+            f"{row['process']['rss_bytes_delta']['p95']:.0f}",
+        ]
+        lines.append("| " + " | ".join(cells) + " |")
 
     lines.extend(
         [
@@ -2303,7 +1839,7 @@ def parse_args() -> argparse.Namespace:
     cmp_cmd.add_argument(
         "--out-md", default=str(ROOT / "docs" / "perf_compare_report.md")
     )
-    return parser.parse_args()
+    return resolve_cli_paths(parser.parse_args())
 
 
 def main() -> int:
@@ -2337,11 +1873,11 @@ def main() -> int:
     try:
         baseline = load_matrix_run_json(Path(args.baseline))
         candidate = load_matrix_run_json(Path(args.candidate))
-    except ValueError as exc:
+        thresholds = parse_thresholds(args.thresholds)
+    except (OSError, ValueError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 1
 
-    thresholds = parse_thresholds(args.thresholds)
     result = compare_runs(baseline, candidate, thresholds)
 
     out_json = Path(args.out_json)
@@ -2355,7 +1891,7 @@ def main() -> int:
     )
 
     if result.get("compare_skipped"):
-        print(f"SKIP (incompatible mode): {result.get('reason', '')}", file=sys.stderr)
+        print(f"SKIP (incompatible runs): {result.get('reason', '')}", file=sys.stderr)
         print(f"report json: {out_json}")
         print(f"report md: {out_md}")
         return 3

@@ -20,6 +20,7 @@ from prefect_compat.cancellation import FlowRunCancelled, sleep_cancelable
 from prefect_compat.worker import run_worker_loop
 
 from benchmarks._task_cast import as_task_wrapper
+from benchmarks.native_matrix import benchmark_plane, close_plane
 
 CHILD_DEPLOY_NAME = "subflow-perf-child-deploy"
 SLOW_DEPLOY_NAME = "subflow-perf-slow-child"
@@ -150,28 +151,16 @@ def run_inline_depth(
     root_flow, _registry = _build_inline_depth_flows(max(1, depth), max(1, fanout))
     for _ in range(warmup_iters):
         root_flow()
-    counts = {"inline_depth_runs": 0, "flows_created": 0}
+    counts = {"inline_depth_runs": 0, "flows_created": 0, "tasks_created": 0}
     for _ in range(iterations):
-        _timed(latencies, "subflow.inline_depth_ms", root_flow)
+        result = _timed(latencies, "subflow.inline_depth_ms", root_flow)
+        width = max(1, fanout)
+        if result != width * (width + 1) // 2:
+            raise ValueError(f"Unexpected inline subflow result: {result}")
         counts["inline_depth_runs"] += 1
-        counts["flows_created"] += depth
+        counts["flows_created"] += max(1, depth) + 1  # includes root
+        counts["tasks_created"] += width
     return counts
-
-
-def _close_plane(plane: InMemoryControlPlane) -> None:
-    conn = getattr(plane, "_sqlite_conn", None)
-    if conn is not None:
-        try:
-            conn.close()
-        except Exception:
-            pass
-    bridge = getattr(plane, "_rust_fsm_bridge", None)
-    handle = int(getattr(plane, "_rust_fsm_handle", 0) or 0)
-    if bridge is not None and handle:
-        try:
-            bridge.engine_free(handle)
-        except Exception:
-            pass
 
 
 def _worker_count_for_profile(
@@ -195,7 +184,7 @@ def _run_isolated_deploy_sample(
     sample_fn: Callable[[InMemoryControlPlane, dict[str, Any]], None],
     prepare: Callable[[InMemoryControlPlane], str] | None = None,
 ) -> None:
-    plane = InMemoryControlPlane(history_path=history_path)
+    plane = benchmark_plane(history_path=history_path)
     set_control_plane(plane)
     registry: dict[str, Any] = {}
     work_pool_id = prepare(plane) if prepare is not None else POOL_A
@@ -212,7 +201,7 @@ def _run_isolated_deploy_sample(
         stop.set()
         for worker in workers:
             worker.join(timeout=20)
-        _close_plane(plane)
+        close_plane(plane)
 
 
 def run_query_dag_nested(
@@ -284,7 +273,7 @@ def run_subflow_profile(
             depth=flow_count,
             fanout=tasks_per_flow,
             iterations=iterations,
-            warmup_iters=warmup_iters,
+            warmup_iters=0,  # outer matrix warmups are isolated from timing
         )
 
     if profile == "query_dag_nested":
