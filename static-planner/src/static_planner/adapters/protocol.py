@@ -10,6 +10,7 @@ from ..core.model import AnalysisLimits, Diagnostic, WorkflowGraph
 class ParseResult:
     graph: WorkflowGraph | None
     diagnostics: tuple[Diagnostic, ...] = ()
+    entrypoint: str | None = None
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "diagnostics", tuple(self.diagnostics))
