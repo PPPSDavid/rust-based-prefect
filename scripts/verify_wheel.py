@@ -33,7 +33,7 @@ def verify(wheel: Path) -> None:
             [python, "-I", "-m", "pip", "install", wheel], cwd=tmp, check=True
         )
         subprocess.run(
-            [python, "-I", ROOT / "scripts/smoke_wheel.py"], cwd=tmp, check=True
+            [python, "-I", ROOT / "scripts/smoke_wheel.py", tmp], cwd=tmp, check=True
         )
 
 

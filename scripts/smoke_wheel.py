@@ -3,6 +3,7 @@
 import sys
 import sysconfig
 import tomllib
+from contextlib import nullcontext
 from importlib.metadata import distribution
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -50,7 +51,10 @@ def check_runtime() -> None:
     def calculate(value: int) -> int:
         return double.submit(increment.submit(value)).result()
 
-    with TemporaryDirectory() as directory:
+    # Windows holds SQLite handles until the smoke process exits. The parent
+    # verifier owns the temporary working directory and cleans up after exit.
+    workspace = nullcontext(sys.argv[1]) if len(sys.argv) == 2 else TemporaryDirectory()
+    with workspace as directory:
         history = Path(directory) / "history.jsonl"
         set_control_plane(InMemoryControlPlane(history_path=str(history)))
         result = calculate(20)
