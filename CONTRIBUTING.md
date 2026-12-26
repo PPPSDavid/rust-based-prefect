@@ -114,6 +114,19 @@ python scripts/ironflow_server.py doctor
 
 Backend only: `python scripts/ironflow_server.py start --backend-only`. Seed demo runs with `python scripts/ui_e2e_seed.py`. Details: [How to run the server and UI](https://pppsdavid.github.io/rust-based-prefect/how-to/server-and-ui/).
 
+## CI coverage
+
+Ordinary PRs run Linux, Windows and ARM64 wheel checks. Relevant changes also
+run paired Linux performance checks. For packaging or Apple-specific changes,
+add the `ci:macos` label to start all supported macOS wheel builds. Further pushes
+and reopens run them while the label stays on the PR. Removing the label prevents
+future runs and leaves already started jobs alone.
+
+The **macOS wheels** workflow also runs on pushes to main, Mondays at 06:30 UTC
+and manual dispatch. **Perf Benchmarks** runs Windows and macOS Lite on Mondays
+at 06:00 UTC and manual dispatch. Full Linux measurements also run on main.
+PyPI and TestPyPI still build and verify macOS wheels before uploading.
+
 ## Benchmarks
 
 IronFlow targets **control-plane** performance (state transitions, scheduling), not faster arbitrary Python in tasks. Caveats and tables: [Performance overview](https://pppsdavid.github.io/rust-based-prefect/PERFORMANCE_OVERVIEW/).

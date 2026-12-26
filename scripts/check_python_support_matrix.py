@@ -231,13 +231,17 @@ def check_repo(
         )
 
     ci_text = ci.read_text(encoding="utf-8")
-    for idx, matrix in enumerate(parse_python_version_lists(ci_text), start=1):
-        if matrix != expected_set:
-            errors.append(
-                f".github/workflows/ci.yml python-version list #{idx} is "
-                f"{sorted(matrix)} but expected {expected} "
-                "(python-rust / wheel-linux / wheel-windows / wheel-macos)"
-            )
+    macos = ci.with_name("macos-wheels.yml")
+    for path in (ci, macos):
+        matrices = parse_python_version_lists(path.read_text(encoding="utf-8"))
+        if not matrices:
+            errors.append(f".github/workflows/{path.name} missing Python matrix")
+        for idx, matrix in enumerate(matrices, start=1):
+            if matrix != expected_set:
+                errors.append(
+                    f".github/workflows/{path.name} python-version list #{idx} is "
+                    f"{sorted(matrix)} but expected {expected}"
+                )
 
     for workflow, text in (
         (".github/workflows/ci.yml", ci_text),
