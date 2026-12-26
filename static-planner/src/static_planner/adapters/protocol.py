@@ -1,0 +1,21 @@
+"""Internal boundary for adapters. No discovery or runtime registration."""
+
+from dataclasses import dataclass
+from typing import Protocol
+
+from ..core.model import AnalysisLimits, Diagnostic, WorkflowGraph
+
+
+@dataclass(frozen=True, slots=True)
+class ParseResult:
+    graph: WorkflowGraph | None
+    diagnostics: tuple[Diagnostic, ...] = ()
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "diagnostics", tuple(self.diagnostics))
+
+
+class WorkflowAdapter(Protocol):
+    def parse(
+        self, source: str, *, entrypoint: str | None, limits: AnalysisLimits
+    ) -> ParseResult: ...

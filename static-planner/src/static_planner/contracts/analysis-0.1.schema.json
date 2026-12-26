@@ -1,0 +1,172 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Static planner analysis 0.1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "status", "source", "completeness", "summary", "graph", "diagnostics"],
+  "properties": {
+    "schema_version": {"const": "0.1"},
+    "status": {"enum": ["complete", "partial", "error"]},
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["language", "framework", "filename", "entrypoint"],
+      "properties": {
+        "language": {"$ref": "#/$defs/text"},
+        "framework": {"$ref": "#/$defs/text"},
+        "filename": {"$ref": "#/$defs/nullableText"},
+        "entrypoint": {"$ref": "#/$defs/nullableText"}
+      }
+    },
+    "completeness": {
+      "type": "object",
+      "required": ["structure", "identity", "dependencies", "instance_binding", "cardinality"],
+      "propertyNames": {"$ref": "#/$defs/dimension"},
+      "additionalProperties": {"enum": ["complete", "partial", "unknown"]}
+    },
+    "summary": true,
+    "graph": true,
+    "diagnostics": {"type": "array", "items": {"$ref": "#/$defs/diagnostic"}}
+  },
+  "if": {"properties": {"status": {"const": "error"}}},
+  "then": {
+    "properties": {
+      "graph": {"type": "null"},
+      "summary": {"type": "null"},
+      "completeness": {"additionalProperties": {"const": "unknown"}},
+      "diagnostics": {"contains": {"properties": {"severity": {"const": "error"}}}}
+    }
+  },
+  "else": {
+    "properties": {
+      "completeness": {"additionalProperties": {"enum": ["complete", "partial"]}},
+      "graph": {"$ref": "#/$defs/graph"},
+      "summary": {"$ref": "#/$defs/summary"},
+      "diagnostics": {"items": {"properties": {"severity": {"const": "warning"}}}}
+    },
+    "allOf": [{
+      "if": {"properties": {"completeness": {"properties": {"cardinality": {"const": "complete"}}}}},
+      "then": {"properties": {"summary": {"properties": {"planned_task_invocations": {"type": "integer"}}}}},
+      "else": {"properties": {"summary": {"properties": {"planned_task_invocations": {"type": "null"}}}}}
+    }],
+    "if": {"properties": {"status": {"const": "complete"}}},
+    "then": {
+      "properties": {
+        "completeness": {"additionalProperties": {"const": "complete"}},
+        "diagnostics": {"maxItems": 0}
+      }
+    },
+    "else": {
+      "properties": {
+        "completeness": {"not": {"additionalProperties": {"const": "complete"}}},
+        "diagnostics": {"minItems": 1}
+      }
+    }
+  },
+  "$defs": {
+    "text": {"type": "string", "minLength": 1},
+    "nullableText": {"type": ["string", "null"], "minLength": 1},
+    "count": {"type": "integer", "minimum": 0, "maximum": 9007199254740991},
+    "nullableCount": {"anyOf": [{"type": "null"}, {"$ref": "#/$defs/count"}]},
+    "dimension": {"enum": ["structure", "identity", "dependencies", "instance_binding", "cardinality"]},
+    "location": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["line", "column"],
+      "properties": {
+        "line": {"$ref": "#/$defs/count", "minimum": 1},
+        "column": {"$ref": "#/$defs/count", "minimum": 1}
+      }
+    },
+    "summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["resolved_task_definitions", "logical_nodes", "edge_count", "planned_task_invocations", "unknown_cardinality_nodes"],
+      "properties": {
+        "resolved_task_definitions": {"$ref": "#/$defs/count"},
+        "logical_nodes": {"$ref": "#/$defs/count"},
+        "edge_count": {"$ref": "#/$defs/count"},
+        "planned_task_invocations": {"$ref": "#/$defs/nullableCount"},
+        "unknown_cardinality_nodes": {"$ref": "#/$defs/count"}
+      }
+    },
+    "graph": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "definitions", "nodes", "edges"],
+      "properties": {
+        "name": {"$ref": "#/$defs/text"},
+        "definitions": {"type": "array", "items": {"$ref": "#/$defs/definition"}},
+        "nodes": {"type": "array", "items": {"$ref": "#/$defs/node"}},
+        "edges": {"type": "array", "items": {"$ref": "#/$defs/edge"}}
+      }
+    },
+    "definition": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "kind", "location"],
+      "properties": {
+        "id": {"$ref": "#/$defs/text"},
+        "name": {"$ref": "#/$defs/text"},
+        "kind": {"enum": ["task", "workflow", "barrier"]},
+        "location": {"$ref": "#/$defs/location"}
+      }
+    },
+    "node": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "definition_id", "kind", "invocation", "reachability", "expansion", "location"],
+      "properties": {
+        "id": {"$ref": "#/$defs/text"},
+        "name": {"$ref": "#/$defs/text"},
+        "definition_id": {"$ref": "#/$defs/nullableText"},
+        "kind": {"enum": ["task", "workflow", "barrier", "unknown"]},
+        "invocation": {"enum": ["blocking", "submitted", "declarative", "unknown"]},
+        "reachability": {"enum": ["unconditional", "conditional", "unknown"]},
+        "expansion": {"$ref": "#/$defs/expansion"},
+        "location": {"$ref": "#/$defs/location"},
+        "extensions": {
+          "type": "object",
+          "propertyNames": {"$ref": "#/$defs/text"},
+          "additionalProperties": {"type": "object"}
+        }
+      }
+    },
+    "expansion": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["strategy", "cardinality"],
+      "properties": {
+        "strategy": {"enum": ["single", "map", "zip", "cross_product", "unknown"]},
+        "cardinality": {"$ref": "#/$defs/nullableCount"}
+      },
+      "if": {"properties": {"strategy": {"const": "single"}}},
+      "then": {"properties": {"cardinality": {"const": 1}}}
+    },
+    "edge": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["from", "to", "kind", "binding", "location"],
+      "properties": {
+        "from": {"$ref": "#/$defs/text"},
+        "to": {"$ref": "#/$defs/text"},
+        "kind": {"enum": ["data", "precedence"]},
+        "binding": {"enum": ["direct", "pairwise", "broadcast", "collect", "all_to_all", "unknown"]},
+        "location": {"$ref": "#/$defs/location"}
+      }
+    },
+    "diagnostic": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "message", "severity", "node_id", "location", "affects"],
+      "properties": {
+        "code": {"$ref": "#/$defs/text"},
+        "message": {"$ref": "#/$defs/text"},
+        "severity": {"enum": ["warning", "error"]},
+        "node_id": {"$ref": "#/$defs/nullableText"},
+        "location": {"$ref": "#/$defs/location"},
+        "affects": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"$ref": "#/$defs/dimension"}}
+      }
+    }
+  }
+}
