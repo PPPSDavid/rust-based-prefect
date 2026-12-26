@@ -95,13 +95,8 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
 
-      - name: Verify system Python 3.11 (self-hosted aarch64)
-        if: matrix.slug == 'linux-aarch64'
-        run: |
-          python3 --version
-          python3 -c "import sys; assert sys.version_info[:2] == (3, 11), sys.version"
-
       - uses: dtolnay/rust-toolchain@stable
+        if: matrix.slug != 'linux-aarch64'
 
       - name: Install packaging tools (Linux)
         if: runner.os == 'Linux' && matrix.slug != 'linux-aarch64'
@@ -110,14 +105,6 @@ jobs:
           sudo apt-get install -y patchelf
           python -m pip install --upgrade pip
           python -m pip install build auditwheel
-
-      - name: Install packaging tools (Linux aarch64)
-        if: matrix.slug == 'linux-aarch64'
-        run: |
-          python3 -m venv "${RUNNER_TEMP}/if-aarch64-venv"
-          echo "${RUNNER_TEMP}/if-aarch64-venv/bin" >> "$GITHUB_PATH"
-          "${RUNNER_TEMP}/if-aarch64-venv/bin/pip" install --upgrade pip
-          "${RUNNER_TEMP}/if-aarch64-venv/bin/pip" install cibuildwheel
 
       - name: Install packaging tools (Windows / macOS)
         if: runner.os != 'Linux'
@@ -130,15 +117,10 @@ jobs:
         working-directory: python-shim
         run: python -m build --wheel
 
-      - name: Build wheel (python-shim, Linux aarch64 via cibuildwheel)
+      - uses: ./.github/actions/build-arm64-wheel
         if: matrix.slug == 'linux-aarch64'
         env:
           CIBW_BUILD: "cp311-* cp312-* cp313-* cp314-*"
-          CIBW_ARCHS_LINUX: "aarch64"
-          CIBW_SKIP: "*musllinux*"
-          CIBW_BEFORE_ALL_LINUX: "curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal && ln -sf /root/.cargo/bin/cargo /usr/local/bin/cargo && ln -sf /root/.cargo/bin/rustc /usr/local/bin/rustc"
-          CIBW_ENVIRONMENT: "IRONFLOW_FORCE_PLATFORM_WHEEL=1 PATH=/root/.cargo/bin:$PATH"
-        run: cibuildwheel --platform linux --output-dir python-shim/wheelhouse python-shim
 
       - name: Auditwheel repair (Linux)
         if: runner.os == 'Linux' && matrix.slug != 'linux-aarch64'

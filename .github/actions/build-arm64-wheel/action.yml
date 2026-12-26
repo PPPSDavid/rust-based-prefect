@@ -1,0 +1,44 @@
+name: Build ARM64 wheels
+description: Run cibuildwheel with managed Python for the caller's CIBW_BUILD targets
+runs:
+  using: composite
+  steps:
+    - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
+      with:
+        version: "0.13.9"
+        enable-cache: false
+    - name: Build and smoke-test native wheels
+      shell: bash
+      env:
+        BUILD_PYTHON: "3.15.2"
+        CIBW_VERSION: "4.4.0"
+        CIBW_ARCHS_LINUX: aarch64
+        CIBW_SKIP: "*musllinux*"
+        CIBW_BEFORE_ALL_LINUX: "curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal && ln -sf /root/.cargo/bin/cargo /usr/local/bin/cargo && ln -sf /root/.cargo/bin/rustc /usr/local/bin/rustc"
+        CIBW_ENVIRONMENT: "IRONFLOW_FORCE_PLATFORM_WHEEL=1 PATH=/root/.cargo/bin:$PATH"
+        CIBW_TEST_COMMAND: >-
+          python -c "from prefect_compat.rust_bridge import native_library_available; assert native_library_available()"
+      run: |
+        set -euo pipefail
+        : "${CIBW_BUILD:?Set the target CPython versions in the calling workflow}"
+        [[ $(uname -m) == aarch64 ]] || { echo "::error::Expected native ARM64"; exit 1; }
+        docker version
+        df -h .
+        uv --version
+        uv python install --no-bin "$BUILD_PYTHON"
+        builder=(uvx --managed-python --python "$BUILD_PYTHON" --from "cibuildwheel==$CIBW_VERSION" cibuildwheel)
+        "${builder[@]}" --version
+        out=python-shim/wheelhouse
+        mkdir -p "$out"
+        if compgen -G "$out/*.whl" > /dev/null; then
+          echo "::error::Unexpected wheels from an earlier build"
+          exit 1
+        fi
+        "${builder[@]}" --platform linux --output-dir "$out" python-shim
+        for target in $CIBW_BUILD; do
+          ls "$out"/*-"${target%%-*}"-*-*aarch64.whl
+        done
+        {
+          echo "### ARM64 wheels tested with cibuildwheel $CIBW_VERSION (build Python $BUILD_PYTHON)"
+          printf -- '- %s\n' "$out"/*.whl
+        } >> "$GITHUB_STEP_SUMMARY"
