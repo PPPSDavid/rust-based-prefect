@@ -20,7 +20,7 @@ Do **not** treat pip, uv, and conda as co-equal *publish* paths. One production 
 | Path | When to use |
 | --- | --- |
 | **Production PyPI** | Default **`pip install ironflow-prefect-compat`** when wheels are published (see **`RELEASING.md`**). |
-| **TestPyPI wheels** | Validation installs with **`pip install`** + dual index (see [INSTALL.md](INSTALL.md)); ships **`ironflow_engine`** when a wheel exists for your **platform + CPython 3.11–3.14**. Optional **`include_freethreaded`** adds a Linux **`cp314t`** wheel (experimental; not production PyPI). |
+| **TestPyPI wheels** | Validation installs with **`pip install`** + dual index (see [INSTALL.md](INSTALL.md)); ships **`ironflow_engine`** when a wheel exists for your **platform + CPython 3.11–3.15**. Optional **`include_freethreaded`** adds a Linux **`cp314t`** wheel (experimental; not production PyPI). |
 | **GitHub clone + `uv sync` + `cargo build`** | Full repo: benchmarks, scripts, optional UI, kernel development (preferred contributor path). |
 | **`pip install git+…#subdirectory=python-shim`** | Python-only integration without TestPyPI; native kernel only if the build ran **`cargo`** or you set **`IRONFLOW_RUST_LIB`**. |
 
@@ -58,10 +58,10 @@ On **`main`** / PRs, these jobs build **`python-shim`**, smoke-install the wheel
 
 | Job | Artifact name pattern | Notes |
 | --- | --- | --- |
-| **`wheel-linux`** | **`ironflow-prefect-compat-wheel-linux-3.11`** … **`-3.14`** | **`auditwheel repair`** when possible (**manylinux** tag); one wheel per CPython minor. |
+| **`wheel-linux`** | **`ironflow-prefect-compat-wheel-linux-3.11`** … **`-3.15`** | **`auditwheel repair`** when possible (**manylinux** tag); one wheel per CPython minor. |
 | **`wheel-linux-aarch64`** | **`ironflow-prefect-compat-wheel-linux-aarch64`** | **`cibuildwheel`** (**`cp311`–`cp314`** in one job) on a **self-hosted Linux ARM64** runner; see **`.github/SELF_HOSTED_CI_RUNNER.md`**. |
-| **`wheel-windows`** | **`ironflow-prefect-compat-wheel-windows-3.11`** … **`-3.14`** | **`win_amd64`** + **`ironflow_engine.dll`**. |
-| **`wheel-macos`** | **`ironflow-prefect-compat-wheel-macos-3.11`** … **`-3.14`** | **`macos-latest`** (universal2 / Apple-centric runner — add an Intel-only job if **`x86_64`** wheels are required). |
+| **`wheel-windows`** | **`ironflow-prefect-compat-wheel-windows-3.11`** … **`-3.15`** | **`win_amd64`** + **`ironflow_engine.dll`**. |
+| **`wheel-macos`** | **`ironflow-prefect-compat-wheel-macos-3.11`** … **`-3.15`** | **`macos-latest`** (universal2 / Apple-centric runner — add an Intel-only job if **`x86_64`** wheels are required). |
 
 ### PyPI production (manual)
 
@@ -90,7 +90,7 @@ python -m pip install \
 
 | Goal | Command | Notes |
 | --- | --- | --- |
-| TestPyPI validation | `pip install` with **TestPyPI** + **pypi.org** extra index (see [INSTALL.md](INSTALL.md)) | Prebuilt **`ironflow_engine`** when a wheel matches **platform + CPython 3.11–3.14**. |
+| TestPyPI validation | `pip install` with **TestPyPI** + **pypi.org** extra index (see [INSTALL.md](INSTALL.md)) | Prebuilt **`ironflow_engine`** when a wheel matches **platform + CPython 3.11–3.15**. |
 | Python API from Git, no local clone of your app | `pip install "git+...@vX.Y.Z#subdirectory=python-shim"` | Native kernel if **`cargo`** ran at build time, else **`IRONFLOW_RUST_LIB`** or local **`cargo build`**. |
 | Full stack, no index | Clone + `uv sync --group dev` (or `environment.yml` / `requirements-ci.txt`) + `cargo build` | Preferred contributor path for kernel + benchmarks + UI. |
 | Production **PyPI** | `pip install ironflow-prefect-compat` | Requires a maintainer **Publish to PyPI** run and **trusted publisher** on **pypi.org** (see **`RELEASING.md`**). |
