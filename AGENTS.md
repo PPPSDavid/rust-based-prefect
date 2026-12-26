@@ -97,7 +97,7 @@ When ownership areas shift, new hotspots appear, or validation commands change, 
 - `docs/MEMORY_BANK.md` for session handoff context
 - `docs/perf_methodology.md` for workload dimensions and **`perf_matrix.py` metrics/thresholds**
 - `docs/perf_comparison.json` for **Prefect vs IronFlow** A/B numbers (`benchmarks/compare_prefect_vs_ironflow.py`) — **not** a `perf_matrix compare` input
-- `docs/perf_matrix_results.json` / `docs/perf_matrix_summary.md` for **`perf_matrix.py run` outputs** (when present)
+- `docs/performance/README.md` for the reviewed release reference and same-commit noise analysis. Older `docs/perf_matrix_*` snapshots are historical.
 - Section **Performance: perf_matrix.py** (below) for the canonical agent runbook (`run` / `compare`, modes, exit codes)
 
 ## Development Conventions
@@ -117,7 +117,7 @@ Run before declaring completion:
 3. `uv run --locked python scripts/test.py` (build and load the checkout engine, then run the Python suites). Also run `uv run --locked python scripts/test.py -m airtight` for concurrency invariants. See `CONTRIBUTING.md` for interpreter isolation.
 4. `cargo test --locked --manifest-path rust-engine/Cargo.toml`
 5. After any significant change/refactor/new feature, run a deterministic perf check to guard against regressions:
-   - Fast local gate: `uv run python benchmarks/perf_matrix.py run --preset lite --repetitions 1 --warmups 0 --jobs 2`
+   - Fast local gate: `uv run --locked --python 3.15 python scripts/benchmark.py run --preset lite --repetitions 1 --warmups 0 --jobs 2 --out-json /tmp/lite.json --out-md /tmp/lite.md`
    - If a baseline exists: `uv run python benchmarks/perf_matrix.py compare --baseline <baseline.json> --candidate <candidate.json>` — only valid when both runs share the same **benchmark mode** (`metadata.matrix_compare_key`, e.g. `preset:lite` vs `preset:full`). If modes differ, the tool skips comparison and exits `3` (exit `2` = metric regression, `1` = bad input file such as a non–perf-matrix JSON).
 
 ## Performance: `perf_matrix.py` (read this before using or changing benchmarks)
@@ -126,7 +126,7 @@ This is the **deterministic control-plane matrix** harness. It is **not** the sa
 
 ### Commands
 
-- **Run:** `python benchmarks/perf_matrix.py run --preset <lite|pr|full|hook_micro> [...]`
+- **Run:** `uv run --locked --python 3.15 python scripts/benchmark.py run --preset <lite|reference|pr|full|hook_micro> [...]`
   - Optional: `--recipes a,b,c` overrides the preset; the recipe set defines the **benchmark mode** fingerprint.
   - Defaults write `docs/perf_matrix_results.json` + `docs/perf_matrix_summary.md` (override with `--out-json` / `--out-md`).
 - **Compare:** `python benchmarks/perf_matrix.py compare --baseline <path> --candidate <path>`
@@ -143,7 +143,7 @@ Each run stores `metadata.matrix_compare_key`, e.g. `preset:lite` when the recip
 | ---: | --- |
 | `0` | Compared; no threshold regression |
 | `2` | Compared; at least one metric regressed |
-| `3` | **Skipped** — baseline/candidate benchmark mode mismatch |
+| `3` | **Skipped** — incompatible workloads, environment or metrics |
 | `1` | Input error (e.g. wrong JSON type or missing file) |
 
 ### Further reading

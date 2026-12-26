@@ -121,8 +121,8 @@ IronFlow targets **control-plane** performance (state transitions, scheduling), 
 - **Prefect vs IronFlow A/B** (optional; needs Prefect installed):
   `python benchmarks/compare_prefect_vs_ironflow.py` → writes `docs/perf_comparison.json` (JSON **array** — not for `perf_matrix.py compare`).
 - **Deterministic control-plane matrix** (IronFlow vs IronFlow regressions):
-  `python benchmarks/perf_matrix.py run --preset lite --repetitions 1 --warmups 0 --jobs 2`
-  See [perf_methodology.md](docs/perf_methodology.md) and **Performance** in [AGENTS.md](AGENTS.md).
+  `uv run --locked --python 3.15 python scripts/benchmark.py run --preset lite --repetitions 1 --warmups 0 --jobs 2 --out-json /tmp/lite.json --out-md /tmp/lite.md`
+  See [current reference](docs/performance/README.md), [perf_methodology.md](docs/perf_methodology.md) and **Performance** in [AGENTS.md](AGENTS.md).
 
 ## Persistence defaults
 

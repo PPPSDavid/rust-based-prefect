@@ -15,5 +15,5 @@ Read first: root `AGENTS.md` (**Performance: perf_matrix.py**), `docs/perf_metho
 
 ```bash
 python3 -m pytest benchmarks/tests
-python3 benchmarks/perf_matrix.py run --preset lite --repetitions 1 --warmups 0 --jobs 2
+uv run --locked --python 3.15 python scripts/benchmark.py run --preset lite --repetitions 1 --warmups 0 --jobs 2 --out-json /tmp/lite.json --out-md /tmp/lite.md
 ```
