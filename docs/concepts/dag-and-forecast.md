@@ -104,3 +104,11 @@ Then open the run in the UI at `http://localhost:4173/runs` and use the DAG tab.
   - `expanded` = per task run
 
 Task runs expose `planned_node_id` when the forecast could assign one; the UI uses this to color Aggregated fan-out nodes during live updates.
+
+## Static compiler boundaries
+
+The legacy Python entry points `compile_flow_source` and `compile_and_forecast` select the flow body and attach IronFlow's gate and deployment rules. The Prefect-style syntax adapter extracts calls and dependencies. Graph forecasting consumes only the resulting nodes and edges. Keep framework-specific names and binding rules in the adapters so graph calculations remain reusable.
+
+The compiler resolves each task symbol once. In `return save.submit(clean.map(xs), audit=check)`, the forecast retains both calls and records dependencies on the mapped result and on `check` when it names an upstream submission. Reassigning a name to a literal clears the old binding. The manifest is a snapshot, so editing it cannot change the graph.
+
+The forecast counts each map as one logical node. It does not predict the number of mapped executions. The legacy subset can omit Python calls outside the supported syntax, even when no fallback warning appears. A missing edge alone cannot establish that two tasks can run concurrently.

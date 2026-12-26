@@ -24,6 +24,15 @@ class GraphIR:
                 edges.append({"from": dep, "to": node.node_id})
         return {
             "flow_name": self.flow_name,
-            "nodes": [n.__dict__ for n in self.nodes],
+            "nodes": [
+                {
+                    "node_id": n.node_id,
+                    "task_name": n.task_name,
+                    "op_type": n.op_type,
+                    "deps": list(n.deps),
+                    "label": n.label,
+                }
+                for n in self.nodes
+            ],
             "edges": edges,
         }
