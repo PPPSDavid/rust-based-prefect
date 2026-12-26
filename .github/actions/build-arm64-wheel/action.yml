@@ -17,7 +17,7 @@ runs:
         CIBW_BEFORE_ALL_LINUX: "curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal && ln -sf /root/.cargo/bin/cargo /usr/local/bin/cargo && ln -sf /root/.cargo/bin/rustc /usr/local/bin/rustc"
         CIBW_ENVIRONMENT: "IRONFLOW_FORCE_PLATFORM_WHEEL=1 PATH=/root/.cargo/bin:$PATH"
         CIBW_TEST_COMMAND: >-
-          python -c "from prefect_compat.rust_bridge import native_library_available; assert native_library_available()"
+          python -c "from prefect_compat.rust_bridge import load_ironflow_library; load_ironflow_library()"
       run: |
         set -euo pipefail
         : "${CIBW_BUILD:?Set the target CPython versions in the calling workflow}"
