@@ -1,339 +1,235 @@
+"""Compare completed local flows in separate Python environments on one host."""
+
 from __future__ import annotations
 
+import argparse
 import json
 import os
+import platform
+import statistics
 import subprocess
 import sys
 import tempfile
 import time
-from collections.abc import Callable
-from dataclasses import asdict, dataclass
+from contextlib import ExitStack
+from importlib import import_module
 from pathlib import Path
-
-import httpx
+from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
+WORKERS = 8
+CASES = (("map", 500), ("chain", 100))
 
 
-@dataclass
-class PerfResult:
-    engine: str
-    flavor: str
-    complexity: int
-    startup_seconds: float
-    runtime_seconds: float
-    transition_events: int
-    transitions_per_second: float
-    notes: str = ""
+def engine_order(index: int) -> tuple[str, str]:
+    return ("prefect", "ironflow") if index % 2 else ("ironflow", "prefect")
 
 
-def _run_ironflow(flavor: str, complexity: int) -> PerfResult:
-    sys.path.insert(0, str(ROOT / "python-shim" / "src"))
-    from prefect_compat import InMemoryControlPlane, flow, set_control_plane, task, wait
+def validate(shape: str, size: int, result: int, inputs: list[int]) -> None:
+    expected = size if shape == "chain" else size * (size + 1) // 2
+    if result != expected or sorted(inputs) != list(range(size)):
+        raise ValueError(
+            f"{shape} expected {size} tasks and {expected}, got {len(inputs)} and {result}"
+        )
 
-    from benchmarks._task_cast import as_task_wrapper
 
-    plane = InMemoryControlPlane()
-    start_boot = time.perf_counter()
-    set_control_plane(plane)
-    startup = time.perf_counter() - start_boot
+def worker_env(home: Path) -> dict[str, str]:
+    env = {
+        k: v
+        for k, v in os.environ.items()
+        if not k.startswith(("PREFECT_", "IRONFLOW_", "PYTHON", "VIRTUAL_ENV"))
+    }
+    env.update(
+        PREFECT_HOME=str(home),
+        PREFECT_SERVER_ANALYTICS_ENABLED="false",
+        PREFECT_LOGGING_LEVEL="WARNING",
+        NO_PROXY="localhost,127.0.0.1",
+        PYTHONHASHSEED="0",
+        PYTHONNOUSERSITE="1",
+    )
+    return env
 
-    @task
-    def _inc(x: int) -> int:
+
+def measure(
+    api: Any, runner: Any, shape: str, size: int, prior_tasks: int
+) -> dict[str, Any]:
+    inputs: list[int] = []
+
+    @api.task
+    def increment(x: int) -> int:
+        inputs.append(x)
         return x + 1
 
-    @task
-    def _dbl(x: int) -> int:
-        return x * 2
+    @api.flow(task_runner=runner(max_workers=WORKERS))
+    def workload(n: int) -> int:
+        if shape == "map":
+            return sum(f.result() for f in increment.map(range(n)))
+        previous = increment.submit(0)
+        for _ in range(1, n):
+            previous = increment.submit(previous, wait_for=[previous])
+        return previous.result()
 
-    @task
-    def _passthrough(x: int) -> int:
-        return x
-
-    inc = as_task_wrapper(_inc)
-    dbl = as_task_wrapper(_dbl)
-    passthrough = as_task_wrapper(_passthrough)
-
-    @flow
-    def mapped(n: int) -> int:
-        first = inc.submit(n)
-        mapped_futs = dbl.map(range(n), wait_for=[first])
-        wait(mapped_futs)
-        return sum(f.result() for f in mapped_futs)
-
-    @flow
-    def chained(n: int) -> int:
-        f = passthrough.submit(0)
-        for i in range(n):
-            f = inc.submit(f, wait_for=[f])
-        return f.result()
-
-    flow_fn: Callable[[int], int] = mapped if flavor == "mapped" else chained
-    t0 = time.perf_counter()
-    _ = flow_fn(complexity)
-    runtime = time.perf_counter() - t0
-    events = len(plane.events())
-
-    return PerfResult(
-        engine="ironflow",
-        flavor=flavor,
-        complexity=complexity,
-        startup_seconds=startup,
-        runtime_seconds=runtime,
-        transition_events=events,
-        transitions_per_second=(events / runtime) if runtime > 0 else 0.0,
-    )
+    validate(shape, 5, workload(5), inputs)
+    if api.__name__ == "prefect":
+        wait_for_prefect_records(prior_tasks + 5)
+    inputs.clear()
+    start = time.perf_counter()
+    result = workload(size)
+    seconds = time.perf_counter() - start
+    validate(shape, size, result, inputs)
+    return dict(shape=shape, tasks=len(inputs), result=result, seconds=seconds)
 
 
-def _run_prefect(flavor: str, complexity: int, port: int = 4201) -> PerfResult:
-    try:
-        from prefect import flow, task
-    except Exception as exc:
-        return PerfResult(
-            engine="prefect",
-            flavor=flavor,
-            complexity=complexity,
-            startup_seconds=0.0,
-            runtime_seconds=0.0,
-            transition_events=0,
-            transitions_per_second=0.0,
-            notes=f"prefect import unavailable: {exc}",
+def wait_for_prefect_records(count: int) -> None:
+    # Task events are sent asynchronously. Verify the isolated server has
+    # recorded every task before teardown, outside the flow-return timer.
+    get_client = import_module("prefect.client.orchestration").get_client
+    deadline = time.monotonic() + 60
+    with get_client(sync_client=True) as client:
+        while time.monotonic() < deadline:
+            tasks = {
+                task.id: task
+                for offset in range(0, count + 1, 100)
+                for task in client.read_task_runs(offset=offset, limit=100)
+            }
+            if len(tasks) == count and all(
+                t.state and t.state.is_completed() for t in tasks.values()
+            ):
+                return
+            time.sleep(0.5)
+    raise RuntimeError(f"Expected {count} completed tasks in Prefect")
+
+
+def worker(engine: str, index: int) -> None:
+    with ExitStack() as stack:
+        if engine == "prefect":
+            api = import_module("prefect")
+            version = api.__version__
+            runner = import_module("prefect.task_runners").ThreadPoolTaskRunner
+            harness = import_module("prefect.testing.utilities").prefect_test_harness
+            stack.enter_context(harness(server_startup_timeout=90))
+        else:
+            from prefect_compat.task_runners import ThreadPoolTaskRunner
+
+            from benchmarks.native_matrix import benchmark_plane, close_plane
+
+            api = import_module("prefect_compat")
+            runner = ThreadPoolTaskRunner
+            version = (ROOT / "VERSION").read_text().strip()
+            plane = benchmark_plane("sample.jsonl")
+            stack.callback(close_plane, plane)
+            api.set_control_plane(plane)
+
+        cases = CASES[::-1] if index % 2 else CASES
+        count = 0
+        rows = []
+        for shape, size in cases:
+            rows.append(measure(api, runner, shape, size, count))
+            count += size + 5
+        if engine == "prefect":
+            wait_for_prefect_records(count)
+        elif len(plane._tasks) != count or any(
+            t.state.value != "COMPLETED" for t in plane._tasks.values()
+        ):
+            raise RuntimeError(f"Expected {count} completed tasks in IronFlow")
+        Path("results.json").write_text(
+            json.dumps(
+                {
+                    "engine": engine,
+                    "version": version,
+                    "pair": index + 1,
+                    "python": platform.python_version(),
+                    "samples": rows,
+                    "completed_including_warmups": count,
+                }
+            )
         )
 
-    api_url = f"http://127.0.0.1:{port}/api"
-    env = os.environ.copy()
-    env["PREFECT_API_URL"] = api_url
 
-    server_cmd = [
-        "prefect",
-        "server",
-        "start",
-        "--host",
-        "127.0.0.1",
-        "--port",
-        str(port),
-    ]
-    startup_begin = time.perf_counter()
-    try:
-        server = subprocess.Popen(
-            server_cmd,
-            cwd=str(ROOT),
-            env=env,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-        )
-    except Exception as exc:
-        return PerfResult(
-            engine="prefect",
-            flavor=flavor,
-            complexity=complexity,
-            startup_seconds=0.0,
-            runtime_seconds=0.0,
-            transition_events=0,
-            transitions_per_second=0.0,
-            notes=f"prefect server command unavailable: {exc}",
-        )
-
-    startup = 0.0
-    try:
-        _wait_for_server(port)
-        startup = time.perf_counter() - startup_begin
-
-        @task
-        def inc(x: int) -> int:
-            return x + 1
-
-        @task
-        def dbl(x: int) -> int:
-            return x * 2
-
-        @task
-        def passthrough(x: int) -> int:
-            return x
-
-        @flow
-        def mapped(n: int) -> int:
-            first = inc.submit(n)
-            mapped_futs = dbl.map(range(n), wait_for=[first])
-            return sum(f.result() for f in mapped_futs)
-
-        @flow
-        def chained(n: int) -> int:
-            f = passthrough.submit(0)
-            for _ in range(n):
-                f = inc.submit(f, wait_for=[f])
-            return f.result()
-
-        flow_fn: Callable[[int], int] = mapped if flavor == "mapped" else chained
-        t0 = time.perf_counter()
-        _ = flow_fn(complexity)
-        runtime = time.perf_counter() - t0
-        transitions = _estimate_transitions(flavor, complexity)
-
-        return PerfResult(
-            engine="prefect",
-            flavor=flavor,
-            complexity=complexity,
-            startup_seconds=startup,
-            runtime_seconds=runtime,
-            transition_events=transitions,
-            transitions_per_second=(transitions / runtime) if runtime > 0 else 0.0,
-        )
-    except Exception as exc:
-        return PerfResult(
-            engine="prefect",
-            flavor=flavor,
-            complexity=complexity,
-            startup_seconds=startup,
-            runtime_seconds=0.0,
-            transition_events=0,
-            transitions_per_second=0.0,
-            notes=f"prefect benchmark failed: {exc}",
-        )
-    finally:
-        server.terminate()
-        try:
-            server.wait(timeout=10)
-        except subprocess.TimeoutExpired:
-            server.kill()
-
-
-def _run_ironflow_http(flavor: str, complexity: int, port: int = 4210) -> PerfResult:
-    env = os.environ.copy()
-    python_path_parts = [str(ROOT / "python-shim" / "src")]
-    if env.get("PYTHONPATH"):
-        python_path_parts.append(env["PYTHONPATH"])
-    env["PYTHONPATH"] = os.pathsep.join(python_path_parts)
-    with tempfile.TemporaryDirectory() as tmpdir:
-        env["IRONFLOW_HISTORY_PATH"] = str(Path(tmpdir) / "history.jsonl")
-        cmd = [
-            sys.executable,
-            "-m",
-            "uvicorn",
-            "prefect_compat.server:app",
-            "--host",
-            "127.0.0.1",
-            "--port",
-            str(port),
-        ]
-        start = time.perf_counter()
-        try:
-            server = subprocess.Popen(
-                cmd,
-                cwd=str(ROOT),
+def run_pair(index: int, prefect_python: Path, library: Path) -> list[dict[str, Any]]:
+    pair = []
+    for engine in engine_order(index):
+        with tempfile.TemporaryDirectory() as tmp:
+            env = worker_env(Path(tmp))
+            python = prefect_python
+            if engine == "ironflow":
+                python = Path(sys.executable)
+                env.update(
+                    IRONFLOW_BENCHMARK_RELEASE=str(library),
+                    IRONFLOW_RUST_LIB=str(library),
+                    IRONFLOW_USE_RUST_FSM="1",
+                    PYTHONPATH=os.pathsep.join(
+                        map(str, (ROOT, ROOT / "python-shim/src"))
+                    ),
+                )
+            subprocess.run(
+                [
+                    python,
+                    Path(__file__).resolve(),
+                    "--worker",
+                    engine,
+                    "--index",
+                    str(index),
+                ],
+                check=True,
+                cwd=tmp,
                 env=env,
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
+                timeout=600,
             )
-        except Exception as exc:
-            return PerfResult(
-                engine="ironflow_http",
-                flavor=flavor,
-                complexity=complexity,
-                startup_seconds=0.0,
-                runtime_seconds=0.0,
-                transition_events=0,
-                transitions_per_second=0.0,
-                notes=f"ironflow http server unavailable: {exc}",
-            )
-        startup = 0.0
-        try:
-            _wait_for_server(port, [f"http://127.0.0.1:{port}/health"])
-            startup = time.perf_counter() - start
-            with httpx.Client(timeout=60.0) as client:
-                before = (
-                    client.get(f"http://127.0.0.1:{port}/history/summary")
-                    .json()
-                    .get("events", 0)
-                )
-                response = client.post(
-                    f"http://127.0.0.1:{port}/benchmark/run",
-                    json={"flavor": flavor, "complexity": complexity},
-                )
-                response.raise_for_status()
-                body = response.json()
-                after = (
-                    client.get(f"http://127.0.0.1:{port}/history/summary")
-                    .json()
-                    .get("events", 0)
-                )
-            delta_events = max(after - before, 0)
-            runtime = float(body["runtime_seconds"])
-            return PerfResult(
-                engine="ironflow_http",
-                flavor=flavor,
-                complexity=complexity,
-                startup_seconds=startup,
-                runtime_seconds=runtime,
-                transition_events=delta_events,
-                transitions_per_second=(delta_events / runtime) if runtime > 0 else 0.0,
-            )
-        except Exception as exc:
-            return PerfResult(
-                engine="ironflow_http",
-                flavor=flavor,
-                complexity=complexity,
-                startup_seconds=startup,
-                runtime_seconds=0.0,
-                transition_events=0,
-                transitions_per_second=0.0,
-                notes=f"ironflow http benchmark failed: {exc}",
-            )
-        finally:
-            server.terminate()
-            try:
-                server.wait(timeout=10)
-            except subprocess.TimeoutExpired:
-                server.kill()
-
-
-def _wait_for_server(
-    port: int, urls: list[str] | None = None, timeout_s: int = 45
-) -> None:
-    deadline = time.time() + timeout_s
-    check_urls = urls or [
-        f"http://127.0.0.1:{port}/api/health",
-        f"http://127.0.0.1:{port}/health",
-    ]
-    while time.time() < deadline:
-        for url in check_urls:
-            try:
-                with httpx.Client(timeout=1.0) as client:
-                    r = client.get(url)
-                    if r.status_code == 200:
-                        return
-            except Exception:
-                pass
-        time.sleep(1)
-    raise TimeoutError("Prefect server did not become healthy in time")
-
-
-def _estimate_transitions(flavor: str, complexity: int) -> int:
-    # Rough cross-engine comparable estimate for run + task lifecycle transitions.
-    if flavor == "mapped":
-        task_count = complexity + 1
-    else:
-        task_count = complexity + 1
-    return 3 + (task_count * 3)
+            row = json.loads((Path(tmp) / "results.json").read_text())
+            if row["python"] != platform.python_version():
+                raise ValueError("Both engines require the same Python version")
+            print(row, flush=True)
+            pair.append(row)
+    return pair
 
 
 def main() -> None:
-    results: list[PerfResult] = []
-    for flavor, complexity in [
-        ("mapped", 100),
-        ("mapped", 500),
-        ("chained", 100),
-        ("chained", 500),
-    ]:
-        results.append(_run_ironflow(flavor, complexity))
-        results.append(_run_ironflow_http(flavor, complexity))
-        results.append(_run_prefect(flavor, complexity))
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--prefect-python", type=Path)
+    parser.add_argument("--pairs", type=int, default=6)
+    parser.add_argument("--out", type=Path, default=ROOT / "docs/perf_comparison.json")
+    parser.add_argument("--worker", choices=engine_order(0), help=argparse.SUPPRESS)
+    parser.add_argument("--index", type=int, default=0, help=argparse.SUPPRESS)
+    args = parser.parse_args()
+    if args.worker:
+        worker(args.worker, args.index)
+        return
+    if not args.prefect_python or args.pairs < 1:
+        parser.error("Supply --prefect-python and a positive pair count")
+    sys.path.insert(0, str(ROOT))
+    from scripts.test import build_engine
 
-    payload = [asdict(r) for r in results]
-    out = ROOT / "docs" / "perf_comparison.json"
-    out.write_text(json.dumps(payload, indent=2), encoding="utf-8")
-    print(json.dumps(payload, indent=2))
-    print(f"Wrote {out}")
+    library = build_engine(release=True)
+    sha = subprocess.check_output(
+        ["git", "rev-parse", "HEAD"], cwd=ROOT, text=True
+    ).strip()
+    rust = subprocess.check_output(
+        ["rustc", "--version"], cwd=ROOT / "rust-engine", text=True
+    ).strip()
+    rows = []
+    for i in range(args.pairs):
+        rows.extend(run_pair(i, args.prefect_python.absolute(), library))
+    for row in rows:
+        row.update(
+            git_sha=sha,
+            ironflow_rustc=rust,
+            workers=WORKERS,
+            os=platform.platform(),
+            database="sqlite",
+        )
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    args.out.write_text(json.dumps(rows, indent=2) + "\n")
+    for shape, _ in CASES:
+        for engine in engine_order(0):
+            values = [
+                s["seconds"]
+                for row in rows
+                if row["engine"] == engine
+                for s in row["samples"]
+                if s["shape"] == shape
+            ]
+            print(shape, engine, "median seconds", statistics.median(values))
 
 
 if __name__ == "__main__":

@@ -118,8 +118,7 @@ Backend only: `python scripts/ironflow_server.py start --backend-only`. Seed dem
 
 IronFlow targets **control-plane** performance (state transitions, scheduling), not faster arbitrary Python in tasks. Caveats and tables: [Performance overview](https://pppsdavid.github.io/rust-based-prefect/PERFORMANCE_OVERVIEW/).
 
-- **Prefect vs IronFlow A/B** (optional; needs Prefect installed):
-  `python benchmarks/compare_prefect_vs_ironflow.py` → writes `docs/perf_comparison.json` (JSON **array** — not for `perf_matrix.py compare`).
+- **Prefect vs IronFlow A/B** uses two separate Python environments. Follow [the paired benchmark instructions](docs/PERFORMANCE_OVERVIEW.md). Its `docs/perf_comparison.json` array is separate from the internal matrix.
 - **Deterministic control-plane matrix** (IronFlow vs IronFlow regressions):
   `uv run --locked --python 3.15 python scripts/benchmark.py run --preset lite --repetitions 1 --warmups 0 --jobs 2 --out-json /tmp/lite.json --out-md /tmp/lite.md`
   See [current reference](docs/performance/README.md), [perf_methodology.md](docs/perf_methodology.md) and **Performance** in [AGENTS.md](AGENTS.md).
