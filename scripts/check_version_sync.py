@@ -74,9 +74,9 @@ def main() -> int:
             _pyproject_project_version(ROOT / "python-shim" / "pyproject.toml"),
         ),
         (
-            "static-planner [project].version",
-            ROOT / "static-planner" / "pyproject.toml",
-            _pyproject_project_version(ROOT / "static-planner" / "pyproject.toml"),
+            "dagprism [project].version",
+            ROOT / "dagprism" / "pyproject.toml",
+            _pyproject_project_version(ROOT / "dagprism" / "pyproject.toml"),
         ),
         ("frontend package.json version", frontend_pkg, frontend_ver),
     ]

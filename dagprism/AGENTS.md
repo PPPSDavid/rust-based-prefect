@@ -1,4 +1,4 @@
-# AGENTS — static-planner
+# AGENTS — DagPrism
 
 Ownership: static graph IR, forecast, analyzable `@flow` body subset.
 
@@ -12,7 +12,7 @@ Read first: root `AGENTS.md`, `COMPATIBILITY.md` (Phase 2), `docs/concepts/dag-a
 ## Validate
 
 ```bash
-python3 -m pytest static-planner/tests
+python3 -m pytest dagprism/tests
 ```
 
 Keep fallback behavior (`fallback_required`, runtime DAG) explicit when narrowing or expanding the analyzable subset.

@@ -20,7 +20,7 @@ One sentence: what should be true when this task is done?
 
 ```bash
 # from repo root — pick what applies
-python3 -m pytest python-shim/tests static-planner/tests benchmarks/tests
+python3 -m pytest python-shim/tests dagprism/tests benchmarks/tests
 cargo test --manifest-path rust-engine/Cargo.toml
 python3 benchmarks/perf_matrix.py run --preset lite --repetitions 1 --warmups 0 --jobs 2
 ```

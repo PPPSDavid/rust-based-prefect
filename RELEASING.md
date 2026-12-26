@@ -4,7 +4,7 @@ IronFlow uses a **single version** shared by:
 
 - `VERSION` (authoritative string)
 - `rust-engine/Cargo.toml` → `[package].version`
-- `python-shim/pyproject.toml` and `static-planner/pyproject.toml` → `[project].version`
+- `python-shim/pyproject.toml` and `dagprism/pyproject.toml` → `[project].version`
 - `frontend/package.json` → `version`
 
 ## Before tagging
@@ -32,7 +32,7 @@ If you fork, replace repository URLs in `CHANGELOG.md` with your GitHub coordina
 The **`ironflow-prefect-compat`** package is published to **https://pypi.org** via GitHub Actions (**workflow_dispatch**).
 
 1. **One-time:** On **PyPI**, open the project → **Manage** → **Publishing** → add a **trusted publisher** for this repository and workflow **`.github/workflows/publish-pypi.yml`** (same pattern as [TestPyPI trusted publishers](https://docs.pypi.org/trusted-publishers/), but against **pypi.org**). TestPyPI and PyPI trusted publishers are configured **separately**.
-2. **Before uploading:** Bump **`VERSION`** and sync versions across `VERSION`, `rust-engine/Cargo.toml`, **`python-shim/pyproject.toml`**, `static-planner/pyproject.toml`, and `frontend/package.json` (`python scripts/check_version_sync.py`). Run validation from **`AGENTS.md`**. Optionally publish to **TestPyPI** first using **`Publish to TestPyPI`**.
+2. **Before uploading:** Bump **`VERSION`** and sync versions across `VERSION`, `rust-engine/Cargo.toml`, **`python-shim/pyproject.toml`**, `dagprism/pyproject.toml`, and `frontend/package.json` (`python scripts/check_version_sync.py`). Run validation from **`AGENTS.md`**. Optionally publish to **TestPyPI** first using **`Publish to TestPyPI`**.
 3. **Upload:** **Actions** → **Publish to PyPI** → **Run workflow**. Use **`dry_run`** to build wheels and download artifacts without uploading.
 4. **Install:** `python -m pip install ironflow-prefect-compat` (see **`docs/INSTALL.md`**).
 
@@ -69,7 +69,7 @@ Consumers should take artifacts from [**GitHub Releases**](https://github.com/PP
 1. **Full stack:** clone the repository and `git checkout vX.Y.Z`, then use **`uv sync --group dev`** (preferred) or `environment.yml` / `requirements-ci.txt`, and run from the repo root — including **`rust-engine`** (`cargo build`), benchmarks, `scripts/`, and optional UI as in **`CONTRIBUTING.md`**.
 2. **Python packages only:** install from **PyPI** when published (`pip install ironflow-prefect-compat`), or from git, for example:
    - `pip install "git+https://github.com/PPPSDavid/rust-based-prefect.git@vX.Y.Z#subdirectory=python-shim"`
-   - optional: `#subdirectory=static-planner` for `ironflow-static-planner`.
+   - optional: `#subdirectory=dagprism` for DagPrism on tags containing the renamed package. Older tags use `#subdirectory=static-planner`.
 3. **Documentation:** the public MkDocs site tracks **`main`**. To read docs that match a specific tag exactly, browse the repo on GitHub at that tag, or checkout the tag and run `mkdocs serve` per the README.
 
 ## Documentation site (GitHub Pages)

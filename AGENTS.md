@@ -30,7 +30,7 @@ Every task description should include: **goal**, **ownership area** (paths or mo
 | --- | --- | --- |
 | Feature | `feat/<area>-<short-description>` | `feat/python-shim-task-retries` |
 | Bugfix | `fix/<area>-<short-description>` | `fix/rust-engine-state-idempotency` |
-| Refactor | `refactor/<area>-<short-description>` | `refactor/static-planner-graph-cache` |
+| Refactor | `refactor/<area>-<short-description>` | `refactor/dagprism-graph-cache` |
 | Tests only | `test/<area>-<short-description>` | `test/benchmarks-perf-matrix-cli` |
 
 Summarize work in the **branch description, commit messages, or PR body**: impacted modules/packages, user-visible behavior, and any migrations, config, or benchmark baseline updates.
@@ -41,7 +41,7 @@ Summarize work in the **branch description, commit messages, or PR body**: impac
 | --- | --- | --- |
 | `rust-engine/` | Deterministic orchestration kernel, FFI surface, hot paths | state machine, transitions, persistence hooks, performance-sensitive Rust |
 | `python-shim/` | Prefect-compatible runtime, API, decorators, runners | compatibility surface, HTTP/runtime behavior, Python↔Rust glue |
-| `static-planner/` | Static flow analysis and forecasting | graph extraction, forecasts, analyzer-only changes |
+| `dagprism/` | Static flow analysis and forecasting | graph extraction, forecasts, analyzer-only changes |
 | `benchmarks/` | Performance harnesses, `perf_matrix.py`, Prefect vs IronFlow comparisons | recipes, metrics, comparison tooling (coordinate with engine/shim if semantics change) |
 | `frontend/` | Web UI (e.g. Vite/React) for runs/flows | UI, client types, API usage—coordinate API contract changes with `python-shim` |
 | `scripts/` | Server launchers, demos, stress/seed scripts | wiring and E2E-oriented scripts |
@@ -55,7 +55,7 @@ Summarize work in the **branch description, commit messages, or PR body**: impac
 
 These files tend to merge-conflict or silently affect the whole system. **At most one agent should actively edit a given hotspot at a time**; others treat them as **read-only** and open a follow-up task or branch instead of interleaving edits.
 
-**Examples in this repo:** root `pytest.ini` (Python path layout); `rust-engine/Cargo.toml` / `rust-engine/Cargo.lock`; `python-shim/pyproject.toml` and `static-planner/pyproject.toml`; `frontend/package.json` and frontend lockfiles; `python-shim/src/prefect_compat/__init__.py` (public exports); `rust-engine/src/lib.rs` (crate exports); central route or API entry modules (e.g. `python-shim/src/prefect_compat/server.py`); `scripts/ironflow_server.py` (process wiring); `.github/workflows/*` (CI definitions).
+**Examples in this repo:** root `pytest.ini` (Python path layout); `rust-engine/Cargo.toml` / `rust-engine/Cargo.lock`; `python-shim/pyproject.toml` and `dagprism/pyproject.toml`; `frontend/package.json` and frontend lockfiles; `python-shim/src/prefect_compat/__init__.py` (public exports); `rust-engine/src/lib.rs` (crate exports); central route or API entry modules (e.g. `python-shim/src/prefect_compat/server.py`); `scripts/ironflow_server.py` (process wiring); `.github/workflows/*` (CI definitions).
 
 Prefer **adding new modules or extension points** (new submodule, new route file included from a thin registry) over repeatedly editing the same central registry when parallel work is likely.
 

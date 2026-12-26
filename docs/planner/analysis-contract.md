@@ -1,7 +1,7 @@
 # Static analysis report 0.1
 
 This experimental wire version evolves independently of package releases.
-[Draft 2020-12 schema](../../static-planner/src/static_planner/contracts/analysis-0.1.schema.json)
+[Draft 2020-12 schema](../../dagprism/src/dagprism/contracts/analysis-0.1.schema.json)
 checks structure and status constraints. Cross-record invariants such as ID
 resolution, binding sizes, acyclic precedence and derived totals are enforced by
 the analyzer. Use the [architecture guide](architecture.md) for adapter boundaries.
@@ -11,10 +11,10 @@ the analyzer. Use the [architecture guide](architecture.md) for adapter boundari
 Run from a checkout after `uv sync --locked --group dev`.
 
 ```bash
-PYTHONPATH=static-planner/src uv run --locked python - <<'PY'
-from static_planner.core.model import Expansion, WorkflowDefinition, WorkflowGraph, WorkflowNode
-from static_planner.core.analysis import analyze_graph
-from static_planner.contracts.analysis import Source, dumps, to_report
+PYTHONPATH=dagprism/src uv run --locked python - <<'PY'
+from dagprism.core.model import Expansion, WorkflowDefinition, WorkflowGraph, WorkflowNode
+from dagprism.core.analysis import analyze_graph
+from dagprism.contracts.analysis import Source, dumps, to_report
 
 definition = WorkflowDefinition("d1", "clean", "task")
 node = WorkflowNode("n1", "clean", "d1", "task", "submitted",
@@ -95,4 +95,4 @@ Adapters supply ordered definitions and nodes. The core sorts edges by endpoint
 order and kind, and diagnostics by location, code and deterministic tie-breakers.
 The serializer sorts keys and excludes timestamps and environment data. Optional
 node extensions are namespaced JSON objects. The test suite uses a development-only
-schema validator. Run `uv run --locked python -m pytest static-planner/tests`.
+schema validator. Run `uv run --locked python -m pytest dagprism/tests`.

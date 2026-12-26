@@ -4,7 +4,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from static_planner import compile_and_forecast, compile_flow_source
+from dagprism import compile_and_forecast, compile_flow_source
 
 
 def test_manifest_is_a_snapshot():
@@ -47,7 +47,7 @@ def test_legacy_single_function_and_map_counts():
 def test_compilation_without_site_packages_or_source_execution():
     program = """import sys
 sys.path.insert(0,sys.argv[1])
-from static_planner import compile_flow_source
+from dagprism import compile_flow_source
 graph, _ = compile_flow_source("raise RuntimeError()\\na.submit()")
 assert len(graph.nodes) == 1
 assert not {"prefect","prefect_compat","ironflow_engine"} & sys.modules.keys()
@@ -81,7 +81,7 @@ t.submit(x)
 def test_prefect_syntax_does_not_enable_engine_extensions():
     import ast
 
-    from static_planner.adapters.prefect import parse_statements
+    from dagprism.adapters.prefect import parse_statements
 
     code = 'g = gate(name="wait")\ng.submit()'
     plain, _ = parse_statements(ast.parse(code).body, "flow", {})

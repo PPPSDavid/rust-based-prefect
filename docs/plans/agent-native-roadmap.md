@@ -42,7 +42,7 @@ go through a separately authenticated CLI. We keep the same default.
 | Automations / webhooks | Gap (see gap canvas P7) |
 
 Nothing in this roadmap is a Rust hot path. Agent surfaces stay thin Python
-bridges over the existing HTTP API and `static_planner`.
+bridges over the existing HTTP API and `dagprism`.
 
 ```text
 Agent clients (Claude Code, Cursor, Codex, custom)
@@ -52,7 +52,7 @@ Agent clients (Claude Code, Cursor, Codex, custom)
         │
         ▼
 IronFlow HTTP /api/*  →  Rust engine + persistence
-static_planner        →  Phase 2 MCP/CLI exposure
+dagprism        →  Phase 2 MCP/CLI exposure
 ```
 
 ---
@@ -105,7 +105,7 @@ static_planner        →  Phase 2 MCP/CLI exposure
 
 - MCP: `plan_compile`, `plan_validate`; resource `ironflow://planner/schema`.
 - CLI: `ironflow plan compile <file> [--flow]`.
-- Thin over `static_planner.compile_and_forecast`.
+- Thin over `dagprism.compile_and_forecast`.
 
 ### Phase 3 — Opt-in writes + wait / background
 

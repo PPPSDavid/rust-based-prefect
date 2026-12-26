@@ -127,10 +127,10 @@
     "rust-engine/src/ui_read.rs": 358,
     "rust-engine/src/ui_read_pool.rs": 35,
     "rust-engine/src/ui_write.rs": 371,
-    "static-planner/src/static_planner/__init__.py": 3,
-    "static-planner/src/static_planner/forecast.py": 55,
-    "static-planner/src/static_planner/ir.py": 29,
-    "static-planner/src/static_planner/planner.py": 240
+    "dagprism/src/dagprism/__init__.py": 3,
+    "dagprism/src/dagprism/forecast.py": 55,
+    "dagprism/src/dagprism/ir.py": 29,
+    "dagprism/src/dagprism/planner.py": 240
   },
   "hard_cap": 1000,
   "new_file_cap": 800

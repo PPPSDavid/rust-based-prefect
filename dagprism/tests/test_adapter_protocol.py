@@ -2,10 +2,10 @@
 
 import json
 
-from static_planner.adapters.protocol import ParseResult, WorkflowAdapter
-from static_planner.contracts.analysis import Source, to_report
-from static_planner.core.analysis import analyze_graph
-from static_planner.core.model import (
+from dagprism.adapters.protocol import ParseResult, WorkflowAdapter
+from dagprism.contracts.analysis import Source, to_report
+from dagprism.core.analysis import analyze_graph
+from dagprism.core.model import (
     AnalysisLimits,
     Expansion,
     WorkflowDefinition,

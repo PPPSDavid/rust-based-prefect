@@ -1,4 +1,4 @@
-# Static planner architecture
+# DagPrism architecture
 
 The experimental [analysis contract](analysis-contract.md) describes one entry
 point without importing user code, calling an orchestration engine or allocating
@@ -14,7 +14,7 @@ adapter.parse(source, entrypoint, limits)
   → JSON 0.1
 ```
 
-This path accepts [single-file Python source](python-source.md), hand-built IR and a [test JSON adapter](../../static-planner/tests/test_adapter_protocol.py).
+This path accepts [single-file Python source](python-source.md), hand-built IR and a [test JSON adapter](../../dagprism/tests/test_adapter_protocol.py).
 The existing Python compiler still returns its [legacy manifest and forecast](../concepts/dag-and-forecast.md).
 The new path does not reinterpret those forecasts as verified analysis.
 The legacy compiler is in maintenance mode until runtime parity is tested.
@@ -45,12 +45,12 @@ and may need its own context. It is independent of static JSON.
 
 ## Boundaries
 
-- **Adapters** implement the internal [protocol](../../static-planner/src/static_planner/adapters/protocol.py).
+- **Adapters** implement the internal [protocol](../../dagprism/src/dagprism/adapters/protocol.py).
   Resolve symbols, invocation modes, expansion strategies and execution constraints here.
   Emit definitions and nodes in stable traversal order. Supply diagnostics for anything
   omitted or approximated, including unresolved control flow. Never guess that a
   framework's method spelling uniquely identifies an operation.
-- **Core** validates frozen [IR values](../../static-planner/src/static_planner/core/model.py),
+- **Core** validates frozen [IR values](../../dagprism/src/dagprism/core/model.py),
   normalizes relations and computes summaries. It consumes neither runtime objects
   nor framework metadata. A new adapter can provide these values without changing
   core code. If a rule cannot be expressed, record the affected dimensions.

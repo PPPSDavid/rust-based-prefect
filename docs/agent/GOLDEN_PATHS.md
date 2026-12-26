@@ -7,7 +7,7 @@ Use this to avoid guessing validation. Prefer package `AGENTS.md` for ownership.
 | State transitions / FSM / Rust control plane | `cargo test --manifest-path rust-engine/Cargo.toml` + lite `perf_matrix` if timing-sensitive |
 | `@flow` / `@task` / shim runtime / `prefect_compat` | `python3 -m pytest python-shim/tests` (+ related file tests first) |
 | Compatibility claims | `COMPATIBILITY.md` + `docs/compatibility_review_workflow.md` + shim/planner tests |
-| Static planner / forecast / DAG IR | `python3 -m pytest static-planner/tests` |
+| Static planner / forecast / DAG IR | `python3 -m pytest dagprism/tests` |
 | Schedules / deployments / workers | shim tests matching schedule/deploy + optional server smoke |
 | `perf_matrix.py` / recipes / thresholds | `python3 -m pytest benchmarks/tests` then `perf_matrix.py run --preset lite …` to `/tmp` |
 | Cancel / retry / `persist_result` | MEMORY_BANK lifecycle + `docs/how-to/task-resume-and-persist.md` + `python-shim/tests/test_task_resume_cache.py`; do not claim Prefect cache_policy parity |
@@ -17,6 +17,6 @@ Use this to avoid guessing validation. Prefer package `AGENTS.md` for ownership.
 Default full gate (before declaring done):
 
 ```bash
-python3 -m pytest python-shim/tests static-planner/tests benchmarks/tests
+python3 -m pytest python-shim/tests dagprism/tests benchmarks/tests
 cargo test --manifest-path rust-engine/Cargo.toml
 ```

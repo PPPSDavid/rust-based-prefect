@@ -53,8 +53,8 @@ def test_missing_classifier_fails(tmp_path: Path) -> None:
         'classifiers = ["Programming Language :: Python :: 3.11"]\n',
         encoding="utf-8",
     )
-    (tmp_path / "static-planner").mkdir()
-    (tmp_path / "static-planner" / "pyproject.toml").write_text(
+    (tmp_path / "dagprism").mkdir()
+    (tmp_path / "dagprism" / "pyproject.toml").write_text(
         '[project]\nrequires-python = ">=3.11"\n',
         encoding="utf-8",
     )
