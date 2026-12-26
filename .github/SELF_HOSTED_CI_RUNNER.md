@@ -22,10 +22,13 @@ So **`cibuildwheel`** runs on a **native ARM64** machine (for example a Raspberr
 
   Sign out and back in (or reboot) so **`docker`** group applies. Verify: `docker run --rm hello-world`.
 
-- **CPython 3.12–3.14 wheels on aarch64** are produced **inside** `cibuildwheel`’s manylinux Docker images (`CIBW_BUILD` includes **`cp311-*`** through **`cp314-*`**); the Pi host only supplies **`cibuildwheel`** via the ephemeral **venv**—no host Python 3.12+ install required.
+## Build Python and wheel targets
 
-- **Python 3.11.x** as **`/usr/bin/python3`** (Debian **bookworm** ships 3.11). The aarch64 jobs **do not** use `actions/setup-python` because GitHub’s manifest does not publish an arm64 + Debian 12 build for that action; CI asserts `sys.version_info[:2] == (3, 11)` instead.
-- **PEP 668:** Raspberry Pi OS / Debian mark the system interpreter as **externally managed**, so workflows install **`pip`** / **`cibuildwheel`** into a short-lived **`venv`** under `$RUNNER_TEMP`, then prepend its **`bin`** to **`GITHUB_PATH`** for later steps.
+The [shared action](actions/build-arm64-wheel/action.yml) installs uv and requests a managed CPython for cibuildwheel. Leave system Python unchanged. Allow downloads from GitHub and PyPI. Docker runs Rust compilation and wheel tests inside manylinux containers for each caller's CPython targets.
+
+When updating IronFlow's Python support matrix, review the action's Python, uv and cibuildwheel pins together. Try the latest stable build Python manually. Keep the last validated pins if the candidate fails and document the failure. Verify two native builds, including installed-wheel smoke tests, before adopting new pins. Roll back by reverting the pin change.
+
+For failures, check the runner architecture, Docker access and free space first. Inspect the build log for tool installation failures and the job summary for tested wheels. Only run trusted changes on a persistent runner with Docker access.
 
 ## Register the runner (GitHub UI)
 

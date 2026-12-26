@@ -224,35 +224,10 @@ jobs:
     runs-on: [self-hosted, linux, ARM64]
     steps:
       - uses: actions/checkout@v4
-      # setup-python does not ship arm64+Debian12 in the versions manifest; use system Python 3.11.
-      - name: Verify system Python 3.11
-        run: |
-          python3 --version
-          python3 -c "import sys; assert sys.version_info[:2] == (3, 11), sys.version"
-      - uses: dtolnay/rust-toolchain@stable
-      # Debian/Raspberry Pi OS uses PEP 668 (no pip install onto system python).
-      - name: Install packaging tools (venv)
-        run: |
-          python3 -m venv "${RUNNER_TEMP}/if-aarch64-venv"
-          echo "${RUNNER_TEMP}/if-aarch64-venv/bin" >> "$GITHUB_PATH"
-          "${RUNNER_TEMP}/if-aarch64-venv/bin/pip" install --upgrade pip
-          "${RUNNER_TEMP}/if-aarch64-venv/bin/pip" install cibuildwheel
-      - name: Build aarch64 wheel (python-shim via cibuildwheel)
+      - uses: ./.github/actions/build-arm64-wheel
         env:
           CIBW_BUILD: "cp311-* cp312-* cp313-* cp314-*"
-          CIBW_ARCHS_LINUX: "aarch64"
-          CIBW_SKIP: "*musllinux*"
-          CIBW_BEFORE_ALL_LINUX: "curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal && ln -sf /root/.cargo/bin/cargo /usr/local/bin/cargo && ln -sf /root/.cargo/bin/rustc /usr/local/bin/rustc"
-          CIBW_ENVIRONMENT: "IRONFLOW_FORCE_PLATFORM_WHEEL=1 PATH=/root/.cargo/bin:$PATH"
-        run: cibuildwheel --platform linux --output-dir python-shim/wheelhouse python-shim
-      - name: Verify aarch64 wheel artifacts exist
-        shell: bash
-        run: |
-          ls -la python-shim/wheelhouse/
-          ls python-shim/wheelhouse/*cp311*aarch64*.whl
-          ls python-shim/wheelhouse/*cp312*aarch64*.whl
-          ls python-shim/wheelhouse/*cp313*aarch64*.whl
-          ls python-shim/wheelhouse/*cp314*aarch64*.whl
+
       - uses: actions/upload-artifact@v4
         with:
           name: ironflow-prefect-compat-wheel-linux-aarch64
