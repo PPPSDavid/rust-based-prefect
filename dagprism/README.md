@@ -44,13 +44,15 @@ def pipeline():
 report = analyze_flow_source(source, entrypoint="pipeline")
 print(report["summary"]["resolved_task_definitions"])  # 1
 print(report["summary"]["logical_nodes"])              # 2
-print(report["status"])                               # partial
-print(report["diagnostics"][0]["code"])               # DEPENDENCIES_NOT_ANALYZED
+print(report["status"])                               # complete
+edge, = report["graph"]["edges"]
+print(edge["from"], edge["to"], edge["kind"])          # n1 n2 data
 ```
 
 Both calls share a definition and have distinct node IDs. The second consumes
-the first result, but this version leaves dependency extraction open. An empty
-edge list in a partial report cannot establish that the calls are independent.
+the first result, so the graph contains one data edge. Adding
+`wait_for=[first]` to the second submission also records a precedence edge.
+Two submissions without a dependency carry no guarantee of parallel execution.
 
 ## Scope
 
