@@ -14,6 +14,7 @@ import signal
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from multiprocessing.connection import Connection
 from queue import Empty
 from threading import RLock
 from typing import Any
@@ -40,6 +41,8 @@ class _WorkerEntry:
     task_run_id: UUID
     process: Any  # mp.Process / context Process (spawn/fork)
     generation: int
+    starting: bool = False
+    cancelled: bool = False
 
 
 @dataclass
@@ -50,7 +53,14 @@ class TaskProcessRegistry:
     _by_task: dict[str, _WorkerEntry] = field(default_factory=dict)
     _generation: int = 0
 
-    def register(self, flow_run_id: UUID, task_run_id: UUID, process: Any) -> int:
+    def register(
+        self,
+        flow_run_id: UUID,
+        task_run_id: UUID,
+        process: Any,
+        *,
+        starting: bool = False,
+    ) -> int:
         with self._lock:
             self._generation += 1
             gen = self._generation
@@ -59,8 +69,22 @@ class TaskProcessRegistry:
                 task_run_id=task_run_id,
                 process=process,
                 generation=gen,
+                starting=starting,
             )
             return gen
+
+    def allow_execution(
+        self, task_run_id: UUID, generation: int, sender: Connection
+    ) -> None:
+        """Serialize the one-byte startup grant with cancellation, never spawn under lock."""
+        with self._lock:
+            entry = self._by_task.get(str(task_run_id))
+            if entry is None or entry.generation != generation or entry.cancelled:
+                raise ProcessWorkerTerminated(
+                    f"process task {task_run_id} cancelled during startup"
+                )
+            sender.send_bytes(b"1")
+            entry.starting = False
 
     def unregister(self, task_run_id: UUID, generation: int | None = None) -> None:
         with self._lock:
@@ -90,12 +114,21 @@ class TaskProcessRegistry:
     ) -> list[str]:
         """SIGTERM then SIGKILL in-flight workers for a flow run.
 
-        Returns task_run_id strings that were targeted.
+        Returns targeted task IDs. For workers still spawning, the starter
+        reaps the child without letting it enter the task body.
         """
         grace = terminate_grace_seconds() if grace_seconds is None else grace_seconds
-        entries = self.snapshot_for_flow(flow_run_id)
         killed: list[str] = []
-        for entry in entries:
+        running = []
+        with self._lock:
+            for entry in self.snapshot_for_flow(flow_run_id):
+                if entry.starting:
+                    # is_alive() is false until start() publishes the PID.
+                    entry.cancelled = True
+                    killed.append(str(entry.task_run_id))
+                else:
+                    running.append(entry)
+        for entry in running:
             proc = entry.process
             if not proc.is_alive():
                 self.unregister(entry.task_run_id, entry.generation)
@@ -131,7 +164,13 @@ def _child_main(
     args: tuple[Any, ...],
     kwargs: dict[str, Any],
     result_queue: mp.Queue[Any],
+    receiver: Connection,
 ) -> None:
+    with receiver:
+        try:
+            receiver.recv_bytes()
+        except EOFError:
+            return
     try:
         result_queue.put(("ok", fn(*args, **kwargs)))
     except BaseException as exc:  # noqa: BLE001 — marshal to parent
@@ -157,15 +196,18 @@ def run_in_registered_process(
     reg = registry or _REGISTRY
     ctx = mp.get_context("spawn")
     result_queue: mp.Queue[Any] = ctx.Queue()
+    receiver, sender = ctx.Pipe(duplex=False)
     proc = ctx.Process(
         target=_child_main,
-        args=(fn, args, kwargs or {}, result_queue),
+        args=(fn, args, kwargs or {}, result_queue, receiver),
         name=f"ironflow-task-{task_run_id}",
         daemon=True,
     )
-    gen = reg.register(flow_run_id, task_run_id, proc)
-    proc.start()
+    gen = reg.register(flow_run_id, task_run_id, proc, starting=True)
     try:
+        with receiver, sender:
+            proc.start()
+            reg.allow_execution(task_run_id, gen, sender)
         while True:
             try:
                 status, payload = result_queue.get(timeout=0.1)

@@ -25,6 +25,8 @@ Cancel marks the flow run `CANCELLED`, cancels non-terminal task rows via the ta
 
 **Process kill:** under `@flow(task_runner=ProcessPoolTaskRunner(...))`, in-flight task bodies run in **registered child processes**. Cancel sends **SIGTERM → grace → SIGKILL** (`IRONFLOW_TASK_TERMINATE_GRACE_SECONDS`, default `2`).
 
+A registered child waits for permission before entering the task body. If cancel or terminate-pause wins during startup, the parent withholds permission and reaps the child when startup returns. The response can list the targeted task in `terminated_task_run_ids` before cleanup finishes.
+
 **Thread pool (default):** CPython cannot kill threads. Cancel still fences late `COMPLETED`, but a blind `time.sleep` / CPU loop on a worker thread may continue until the body exits. Prefer `ProcessPoolTaskRunner` when you need hard stop, or poll `assert_flow_not_cancelled` / `sleep_cancelable` in cooperative bodies.
 
 ## Pause — drain
@@ -42,7 +44,7 @@ Use when you want a **hard brake**.
 
 1. Lifecycle is written immediately (new submits held before `PAUSED` settles).
 2. RUNNING tasks → `CANCELLED` (late `COMPLETED` fenced).
-3. Registered process workers are SIGTERM→SIGKILL’d (same as cancel).
+3. Starting workers are denied permission to execute. Running process workers follow the same termination sequence as cancel.
 4. Flow holds `PAUSED`.
 
 In the UI the DAG shows the in-flight node **CANCELLED** and downstream work **NOT_REACHABLE** (a still of the final `PAUSED` badge does not show that transition):
