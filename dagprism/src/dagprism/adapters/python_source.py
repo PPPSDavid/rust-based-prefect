@@ -13,6 +13,7 @@ from ..core.model import (
     WorkflowGraph,
     WorkflowNode,
 )
+from .dependencies import Argument, Dependencies, LimitExceeded, Value
 from .protocol import ParseResult
 from .python_symbols import (
     IMPORTED,
@@ -24,10 +25,6 @@ from .python_symbols import (
     Symbol,
     discover,
 )
-
-
-class LimitExceeded(Exception):
-    pass
 
 
 def bounded_tree(source: str, limits: AnalysisLimits) -> ast.Module:
@@ -57,17 +54,21 @@ class Body:
         self.scope = scope
         self.limits = limits
         self.reach_unknown = False
-        self.explicit_dependencies = False
         self.nodes: list[WorkflowNode] = []
         self.definitions: dict[str, WorkflowDefinition] = {}
         self.diagnostics: list[Diagnostic] = []
+        self.dependencies = Dependencies(
+            scope.module, scope.loc, limits, self.diagnostics
+        )
 
     def warn(self, site: ast.expr | ast.stmt, code: str, message: str) -> None:
         self.diagnostics.append(
             Diagnostic(code, message, ("structure",), location=self.scope.loc(site))
         )
 
-    def emit(self, call: ast.Call, target: Symbol, operation: str) -> None:
+    def emit(
+        self, call: ast.Call, target: Symbol, operation: str, arguments: list[Argument]
+    ) -> Symbol:
         definition = target.definition
         if not definition:
             if target == IMPORTED:
@@ -86,7 +87,8 @@ class Body:
                 self.warn(
                     call, "UNRESOLVED_CALL", "Cannot prove the identity of this call."
                 )
-            return
+            self.dependencies.invalidate()
+            return UNKNOWN
         if (
             (
                 definition.kind == "barrier"
@@ -97,7 +99,7 @@ class Body:
             definition.kind == "workflow" and target.function and operation != "direct"
         ):
             self.warn(call, "UNSUPPORTED_INVOCATION", "Unsupported invocation mode.")
-            return
+            return UNKNOWN
         if len(self.nodes) >= self.limits.max_graph_nodes:
             raise LimitExceeded
         self.definitions[definition.id] = definition
@@ -133,56 +135,99 @@ class Body:
             )
         )
 
+        return self.dependencies.invocation(self.nodes[-1], arguments, operation)
+
     def call(self, call: ast.Call) -> Symbol:
         factory = self.scope.factory(call)
         expr = call.func
         op = "direct"
-        if isinstance(expr, ast.Attribute) and expr.attr in ("submit", "map"):
+        if isinstance(expr, ast.Attribute) and expr.attr in ("submit", "map", "result"):
             op = expr.attr
             expr = expr.value
         target = self.expression(expr) if factory is None else UNKNOWN
         if factory is not None and isinstance(call.func, ast.Call):
             for keyword in call.func.keywords:
                 self.expression(keyword.value)
-        for arg in call.args:
-            self.expression(arg)
-        for kw in call.keywords:
-            self.expression(kw.value)
+        arguments = [
+            Argument(arg, self.expression(arg), unpacked=isinstance(arg, ast.Starred))
+            for arg in call.args
+        ]
+        arguments.extend(
+            Argument(kw.value, self.expression(kw.value), kw.arg, kw.arg is None)
+            for kw in call.keywords
+        )
         if factory is not None:
             if factory == UNKNOWN:
                 self.warn(
                     call, "UNRESOLVED_FACTORY", "Cannot determine wrapper identity."
                 )
             return factory
-        if any(kw.arg in ("wait_for", None) for kw in call.keywords):
-            self.explicit_dependencies = True
-        self.emit(call, target, op)
-        return UNKNOWN
+        if op == "result":
+            if isinstance(target, Value) and target.role == "future":
+                return self.dependencies.result(call, target)
+            self.warn(
+                call,
+                "UNRESOLVED_CALL",
+                "Only a known submitted future supports a result wait.",
+            )
+            return UNKNOWN
+        return self.emit(call, target, op, arguments)
 
     def expression(self, expr: ast.expr) -> Symbol:
         if isinstance(expr, ast.Call):
             return self.call(expr)
         if isinstance(expr, ast.Attribute):
-            self.expression(expr.value)
+            base = self.expression(expr.value)
+            if isinstance(base, Value):
+                self.dependencies.partial(
+                    expr,
+                    "UNRESOLVED_INPUT",
+                    "Cannot trace an attribute of a task value.",
+                )
             return self.scope.resolve(expr)
         if isinstance(expr, (ast.Name, ast.Constant)):
             return self.scope.resolve(expr)
         if isinstance(expr, (ast.List, ast.Tuple, ast.Set)):
-            for item in expr.elts:
-                self.expression(item)
-        elif isinstance(expr, ast.Dict):
+            return self.dependencies.container(
+                [self.expression(item) for item in expr.elts]
+            )
+        if isinstance(expr, ast.Dict):
+            items = []
+            keys = set()
+            certain = True
             for key, value in zip(expr.keys, expr.values, strict=True):
                 if key:
                     self.expression(key)
-                self.expression(value)
+                if not isinstance(key, ast.Constant) or key.value in keys:
+                    certain = False
+                else:
+                    keys.add(key.value)
+                items.append(self.expression(value))
+            if certain:
+                return self.dependencies.container(items, dictionary=True)
+            self.dependencies.partial(
+                expr, "UNRESOLVED_INPUT", "Cannot prove dictionary membership."
+            )
         elif isinstance(expr, (ast.Await, ast.Starred)):
-            self.expression(expr.value)
+            value = self.expression(expr.value)
+            if isinstance(expr, ast.Await):
+                return value
+            self.dependencies.partial(
+                expr, "UNRESOLVED_ARGUMENTS", "Cannot resolve starred inputs."
+            )
         elif isinstance(expr, (ast.BinOp, ast.UnaryOp, ast.Subscript, ast.Slice)):
             for child in ast.iter_child_nodes(expr):
-                if isinstance(child, ast.expr):
-                    self.expression(child)
+                if isinstance(child, ast.expr) and isinstance(
+                    self.expression(child), Value
+                ):
+                    self.dependencies.partial(
+                        expr,
+                        "UNRESOLVED_INPUT",
+                        "Cannot trace a transformed task value.",
+                    )
         else:
             self.scope.invalidate(expr)
+            self.dependencies.invalidate()
             self.warn(
                 expr,
                 "UNSUPPORTED_EXPRESSION",
@@ -209,6 +254,7 @@ class Body:
                         "Complex assignment may change bindings.",
                     )
                     self.scope.invalidate(t)
+                    self.dependencies.invalidate()
         elif not isinstance(stmt, ast.Pass):
             self.warn(
                 stmt,
@@ -216,6 +262,7 @@ class Body:
                 "Statement outside straight-line analysis.",
             )
             self.scope.invalidate(stmt)
+            self.dependencies.invalidate()
             self.reach_unknown = True
 
     def extract(self, fn: Function, name: str) -> ParseResult:
@@ -230,15 +277,12 @@ class Body:
                 )
                 break
             self.statement(stmt)
-        if len(self.nodes) > 1 or self.explicit_dependencies:
-            self.diagnostics.append(
-                Diagnostic(
-                    "DEPENDENCIES_NOT_ANALYZED",
-                    "Dependency extraction is deferred.",
-                    ("dependencies",),
-                )
-            )
-        graph = WorkflowGraph(name, tuple(self.definitions.values()), tuple(self.nodes))
+        graph = WorkflowGraph(
+            name,
+            tuple(self.definitions.values()),
+            tuple(self.nodes),
+            tuple(self.dependencies.edges),
+        )
         return ParseResult(graph, tuple(self.diagnostics), fn.name)
 
 

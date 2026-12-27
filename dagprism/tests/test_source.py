@@ -66,7 +66,8 @@ def start():
     assert r["summary"]["planned_task_invocations"] == 3
     assert r["summary"]["resolved_task_definitions"] == 2
     assert r["completeness"]["identity"] == "complete"
-    assert codes(r) == {"DEPENDENCIES_NOT_ANALYZED"}
+    assert r["status"] == "complete"
+    assert r["summary"]["edge_count"] == 3
 
 
 @pytest.mark.parametrize(
@@ -175,7 +176,7 @@ def test_isolated_deterministic_script(tmp_path):
     source = (
         f"open({str(path)!r},'w')\nimport absent_module\nraise Exception()\n"
         + BASE
-        + " clean()"
+        + " x=clean.submit(); clean.submit(x, wait_for=[x])"
     )
     program = """import sys
 sys.path.insert(0,sys.argv[1])
@@ -200,7 +201,8 @@ assert not {'prefect','prefect_compat','ironflow_engine'} & sys.modules.keys()
         for seed in ("1", "2")
     ]
     assert outputs[0] == outputs[1] and not path.exists()
-    assert json.loads(outputs[0])["summary"]["planned_task_invocations"] == 1
+    assert json.loads(outputs[0])["summary"]["planned_task_invocations"] == 2
+    assert json.loads(outputs[0])["summary"]["edge_count"] == 2
 
 
 def test_two_wrappers_and_opaque_subflow():

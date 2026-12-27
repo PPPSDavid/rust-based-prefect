@@ -1,6 +1,6 @@
 # Planner semantic cases
 
-These 63 cases are a regression backlog. The **target** column describes what a
+These 76 cases are a regression backlog. The **target** column describes what a
 test should establish. The **phase** column says where to test it. A phase
 assignment alone gives no evidence of coverage. See the
 [current forecast behavior](../concepts/dag-and-forecast.md) for the supported
@@ -142,6 +142,27 @@ remain unresolved.
 | M08 | Dynamic import | Never execute user code to resolve it. | Later |
 | M09 | Same symbol in two modules | Keep separate definitions. | Later |
 | M10 | Same definition via two import paths | Deduplicate only with evidence. | Later |
+
+## Dependency and mapping regressions
+
+These cases extend the Python backlog. The [dependency tests](../../dagprism/tests/test_dependencies.py)
+cover source-level edges. Map sizes and instance correspondence remain separate work.
+
+| ID | Input | Target | Phase |
+| --- | --- | --- | --- |
+| E08 | Map a single task's returned iterable | Do not infer its length from invocation count. | Later |
+| E09 | Shadow the builtin `range` | Do not assume builtin behavior. | Later |
+| E10 | Mutate an aliased list | Drop uncertain member references and lengths. | Extraction, Later |
+| E11 | Pass a future as data and in `wait_for` | Keep both relation kinds. | Extraction |
+| E12 | Independent maps of equal length | Do not infer an edge or pairing. | Extraction |
+| E13 | Map over a billion elements | Keep the site compact and avoid materialization. | Later |
+| E14 | Range with zero step | Diagnose invalid range. | Later |
+| E15 | Second positional argument of `map` | Interpret per adapter. | Extraction |
+| E16 | Chain maps over an empty input | Preserve zero across proven mappings. | Later |
+| E17 | Read a submitted future's result before another submission | Preserve explicit wait. | Extraction |
+| E18 | One known and one unknown input length | Do not assume compatibility. | Later |
+| E19 | Same upstream via several aliases | Deduplicate each relation kind by invocation pair. | Extraction |
+| E20 | Prefect `return_state=True` | Do not assume ordinary submitted future semantics. | Extraction |
 
 ## Reproductions
 

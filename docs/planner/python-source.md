@@ -23,11 +23,49 @@ print(dumps(report))
 PY
 ```
 
-Expect one definition, two logical nodes and two planned invocations. The
-[report](analysis-contract.md) is partial. Dependency extraction is deferred,
-so the empty edge list cannot establish independence. Read the completeness
-dimensions before using any counts. A known site with unknown map cardinality
-has a null total, even for a literal list in this release.
+The [report](analysis-contract.md) is complete for this example. It contains
+one definition, two planned invocations and one data edge from `n1` to `n2`.
+The edge location points to the consuming argument. Read `completeness` before
+interpreting a missing edge or a count.
+
+## Logical dependencies
+
+Edges connect call sites in the selected flow. The Python adapter tracks
+assignments and aliases in evaluation order. Rebinding a name leaves earlier
+aliases intact. The two edge kinds answer different questions.
+
+| Source fragment | Relationship |
+| --- | --- |
+| `x = a.submit()` followed by `b.submit(x, x)` | One data edge after deduplication |
+| `b.submit(a.submit())` | Data from the inner invocation to the outer one |
+| `b.submit(x, wait_for=[x])` with a known submitted future | Data and precedence between the same pair |
+| `a()` followed by `b.submit()` for synchronous tasks | Precedence from the completed call |
+| `a.submit()` followed by `b.submit()` | No ordering inferred from source order |
+| `a.submit().result()` followed by `b.submit()` | Precedence from the explicitly waited task |
+| `xs = a.map(items)` followed by `b.map(xs)` | Data with unknown instance binding |
+
+A blocking call orders every subsequent submission until another blocking
+call carries that ordering transitively. A no-argument `.result()` on a
+known submitted future adds a wait and preserves the result's origin.
+Timeouts and unknown receivers cannot establish that guarantee. This is a
+graph of source-level constraints. Incidental scheduling, concurrency limits
+and task runner capacity are outside the model.
+
+Prefect input tracking follows list and tuple elements and values of simple
+dictionaries with distinct constant keys. Prefect `wait_for` constrains the
+target. IronFlow `submit` waits on the coordinator, so a proven wait also
+orders later submissions. IronFlow resolves top-level futures and iterates
+one level for mapped inputs and waits. A nested future in a regular IronFlow
+argument does not establish automatic resolution. The second positional
+argument of IronFlow `map(values, wait_for=None)` is a wait. In Prefect the
+second positional argument is a task input.
+
+Map sites stay logical. Their cardinality and incident edge bindings remain
+unknown even for literal lists. Uncertain waits, unsupported call options,
+unpacking, transformed task values and possible collection mutations can
+make dependency analysis partial. Known task counts survive dependency-only
+gaps. The adapter neither evaluates user expressions nor validates every
+task signature.
 
 ## Input contract
 
@@ -61,5 +99,7 @@ Pass `limits=AnalysisLimits(...)` from `dagprism` to override defaults.
 Source is capped at 1 MiB UTF-8 before parsing. After parsing and before symbol
 analysis, the tree is checked against 100,000 AST nodes and depth 100 (root at
 one). The graph budget is 10,000 nodes and 50,000 edges. Exceeding a budget
-returns `ANALYSIS_LIMIT_EXCEEDED`. These checks cannot bound parser memory or
+returns `ANALYSIS_LIMIT_EXCEEDED`. Candidate edges count before normalization.
+The adapter also bounds reference traversal by the sum of the AST node and
+edge limits, so reusing large collections cannot cause unbounded analysis. These checks cannot bound parser memory or
 CPU. Isolate untrusted inputs with external resource limits.
