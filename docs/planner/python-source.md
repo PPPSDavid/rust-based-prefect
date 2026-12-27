@@ -31,7 +31,7 @@ interpreting a missing edge or a count.
 ## Ordinary Python helpers
 
 A plain function contributes no task node. DagPrism follows direct calls to
-undecorated, synchronous module-level helpers in the same file. For example,
+undecorated, synchronous module-level helpers in the supplied source. For example,
 replace the flow in the example above with the following code.
 
 ```python
@@ -133,9 +133,62 @@ make dependency analysis partial. Known task counts survive dependency-only
 gaps. The adapter neither evaluates user expressions nor validates every
 task signature.
 
+## Project analysis
+
+Choose one import root and a project-relative entry file. For a repository
+with packages under `src/`, supply that directory as the root.
+
+```python
+from dagprism import analyze_flow_project
+
+report = analyze_flow_project(
+    project_root="./src",
+    entry_file="flows/pipeline.py",
+    entrypoint="pipeline",
+    framework="prefect",
+)
+```
+
+For IDE buffers and agents, use
+`analyze_flow_sources({"flows/pipeline.py": text, ...}, entry_file="flows/pipeline.py")`.
+Keys are canonical relative paths with forward slashes. Include the
+`__init__.py` files for regular packages. The [package example](../../dagprism/README.md)
+uses a complete in-memory snapshot. Both APIs select a flow defined in the
+entry file. An imported flow does not become a candidate.
+
+The resolver follows absolute and package-relative imports, aliases, dotted
+module imports and explicit re-exports. Each referenced module is parsed at
+most once per analysis. A helper uses the globals of its defining module.
+A task reached through two explicit aliases keeps one identity. Equally
+named tasks in different files have distinct identities. Inspect the logical
+`file` on definitions, nodes, edges, diagnostics and helper call sites.
+
+An unused third-party import, including one only used in a task body, need
+not resolve. A missing symbol used in a flow gives `UNRESOLVED_IMPORT`.
+A cycle encountered while resolving a binding gives `CIRCULAR_IMPORT`.
+These gaps leave local facts visible with an unknown total. A wildcard
+import can obscure even the entry decorator (`WILDCARD_IMPORT`). A local
+module named after the selected framework gives `SHADOWED_FRAMEWORK`.
+Dynamic imports are never executed. Namespace packages, conditional
+imports, environment search paths, multiple roots and arbitrary module
+initialization effects are outside the supported model.
+
+Local analysis reads UTF-8 regular Python files under a trusted root using
+POSIX directory descriptors and no-follow opens. Symlinks, absolute paths
+and traversal are rejected (`UNSAFE_SOURCE_PATH`). On platforms without
+the required operations use the snapshot API. Unreadable files and
+unsupported filesystem operations give `SOURCE_READ_ERROR`. No directory
+scan or installed Python package lookup is performed.
+
+The default project budgets are 100 modules including the entry file
+(`max_modules`), import depth 20 (`max_import_depth`, also caps dotted
+path components), and 8 MiB total UTF-8 source (`max_total_source_bytes`).
+The per-file cap remains 1 MiB. The AST node budget is shared across files.
+Exceeding a budget returns an error with no graph.
+
 ## Input contract
 
-Pass one module as text. The optional nonblank filename is report metadata.
+For `analyze_flow_source`, pass one module as text. The optional nonblank filename is report metadata.
 The adapter never loads that file, follows imports, evaluates decorators or
 runs the module. Use the interpreter version appropriate for the source syntax.
 It assumes ordinary static imports and bindings. It does not validate that a
@@ -156,10 +209,10 @@ module can run or model arbitrary side effects, reflection or monkey patches.
   calls, submissions and map sites. Subflows remain opaque. Direct async calls
   have uncertain invocation semantics. IDs are local to one report.
 - Unknown helpers, decorators, control flow, complex assignments and calls to
-  imported tasks can hide sites. Unsupported constructs can prevent discovery
+  unresolved imports can hide sites. Unsupported constructs can prevent discovery
   or give a partial graph. An unresolved imported callable triggers
   `UNRESOLVED_IMPORT`. A method named `submit` alone provides no task identity.
-  Cross-file analysis, runtime observations and reconciliation are deferred.
+  Runtime observations and reconciliation are deferred.
 
 Pass `limits=AnalysisLimits(...)` from `dagprism` to override defaults.
 Source is capped at 1 MiB UTF-8 before parsing. After parsing and before symbol

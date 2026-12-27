@@ -1,4 +1,4 @@
-"""Single-file Python adapter. No user imports, evaluation or filesystem lookup."""
+"""Python adapter. No user imports, evaluation or filesystem lookup."""
 
 import ast
 
@@ -15,7 +15,9 @@ from ..core.model import (
 )
 from .dependencies import Argument, Dependencies, LimitExceeded
 from .mapping import Value, range_value
+from .project import Project, bounded_tree
 from .protocol import ParseResult
+from .providers import SourceError, SourceProvider
 from .python_helpers import Frames, bind
 from .python_symbols import (
     IMPORTED,
@@ -23,29 +25,12 @@ from .python_symbols import (
     UNKNOWN,
     Coordinates,
     Function,
+    Problem,
     Scope,
     Symbol,
     discover,
     scalar,
 )
-
-
-def bounded_tree(source: str, limits: AnalysisLimits) -> ast.Module:
-    if (
-        len(source) > limits.max_source_bytes
-        or len(source.encode()) > limits.max_source_bytes
-    ):
-        raise LimitExceeded
-    tree = ast.parse(source)
-    stack: list[tuple[ast.AST, int]] = [(tree, 1)]
-    count = 0
-    while stack:
-        node, depth = stack.pop()
-        count += 1
-        if depth > limits.max_ast_depth or count > limits.max_ast_nodes:
-            raise LimitExceeded
-        stack.extend((child, depth + 1) for child in ast.iter_child_nodes(node))
-    return tree
 
 
 def error(code: str, message: str) -> ParseResult:
@@ -171,9 +156,12 @@ class Body:
         else:
             # A factory inside the helper creates a fresh wrapper per call.
             local.context = f"_c{self.frames.calls}"
+            # Import depth follows the active caller, independent of cache order.
+            local.depth = self.scope.depth + int(local.loc.file != self.scope.loc.file)
             local.names.update(values)
             caller, self.scope = self.scope, local
-            self.path.append(local.loc(call))
+            self.path.append(caller.loc(call))
+            self.dependencies.loc = local.loc
             self.active.add(fn)
             try:
                 return self.run_body(fn)
@@ -181,6 +169,7 @@ class Body:
                 self.active.remove(fn)
                 self.path.pop()
                 self.scope = caller
+                self.dependencies.loc = caller.loc
         self.dependencies.invalidate()
         return UNKNOWN
 
@@ -239,6 +228,19 @@ class Body:
             return UNKNOWN
         return self.emit(call, target, op, arguments)
 
+    def resolved(self, expr: ast.expr) -> Symbol:
+        symbol = self.scope.resolve(expr)
+        if isinstance(symbol, Problem):
+            self.diagnostics.append(
+                Diagnostic(
+                    symbol.code,
+                    "Cannot resolve the imported symbol within this project.",
+                    ("structure",),
+                    location=symbol.site,
+                )
+            )
+        return symbol
+
     def expression(self, expr: ast.expr) -> Symbol:
         if isinstance(expr, ast.Call):
             return self.call(expr)
@@ -250,12 +252,12 @@ class Body:
                     "UNRESOLVED_INPUT",
                     "Cannot trace an attribute of a task value.",
                 )
-            return self.scope.resolve(expr)
+            return self.resolved(expr)
         constant = scalar(expr)
         if constant is not None:
             return constant
         if isinstance(expr, ast.Name):
-            return self.scope.resolve(expr)
+            return self.resolved(expr)
         if isinstance(expr, (ast.List, ast.Tuple, ast.Set)):
             return self.dependencies.container(
                 [self.expression(item) for item in expr.elts],
@@ -360,6 +362,16 @@ class Body:
 
     def extract(self, fn: Function, name: str) -> ParseResult:
         self.run_body(fn)
+        if self.scope.project:
+            for site in self.scope.project.wildcards:
+                self.diagnostics.append(
+                    Diagnostic(
+                        "WILDCARD_IMPORT",
+                        "Wildcard import can obscure bindings.",
+                        ("structure",),
+                        location=site,
+                    )
+                )
         graph = WorkflowGraph(
             name,
             tuple(self.definitions.values()),
@@ -376,15 +388,47 @@ class PythonAdapter:
     def parse(
         self, source: str, *, entrypoint: str | None, limits: AnalysisLimits
     ) -> ParseResult:
+        return self._parse(source, None, None, entrypoint, limits)
+
+    def parse_project(
+        self,
+        provider: SourceProvider,
+        entry_file: str,
+        entrypoint: str | None,
+        limits: AnalysisLimits,
+    ) -> ParseResult:
+        return self._parse("", provider, entry_file, entrypoint, limits)
+
+    def _parse(
+        self,
+        source: str,
+        provider: SourceProvider | None,
+        entry_file: str | None,
+        entrypoint: str | None,
+        limits: AnalysisLimits,
+    ) -> ParseResult:
         module = {"prefect": "prefect", "ironflow": "prefect_compat"}.get(
             self.framework
         )
         if module is None:
             return error("UNSUPPORTED_FRAMEWORK", "Choose prefect or ironflow.")
         try:
-            tree = bounded_tree(source, limits)
-            scope = Scope(module, Coordinates(source))
-            flows, guard = discover(tree, scope)
+            if provider is not None and entry_file is not None:
+                project = Project(provider, module, limits)
+                flows, guard = project.load(entry_file, 0)
+                project.check_framework()
+                if not flows and project.wildcards:
+                    return error(
+                        "WILDCARD_IMPORT",
+                        "Wildcard imports obscure entry point selection.",
+                    )
+                frames = project.frames
+            else:
+                tree, _ = bounded_tree(source, limits)
+                scope = Scope(module, Coordinates(source))
+                flows, guard = discover(tree, scope)
+                frames = Frames(limits)
+                frames.register(source, tree, scope)
             if entrypoint is None and len(flows) > 1:
                 if guard not in flows:
                     return error(
@@ -405,11 +449,12 @@ class PythonAdapter:
                     "ENTRYPOINT_NOT_FOUND", "No matching module-level flow definition."
                 )
             fn = selected.function
-            frames = Frames(source, scope, limits)
             local = frames.scope(fn)
             if local is None:
                 return error("UNSUPPORTED_SCOPE", "Cannot resolve function scope.")
             return Body(local, limits, frames).extract(fn, selected.definition.name)
+        except SourceError as exc:
+            return error(exc.code, "Cannot read or parse the project entry file.")
         except (LimitExceeded, RecursionError):
             return error(
                 "ANALYSIS_LIMIT_EXCEEDED",

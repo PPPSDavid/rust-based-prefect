@@ -1,6 +1,7 @@
 """Value objects for an adapter's static plan, independent of any runtime."""
 
 from dataclasses import dataclass
+from functools import total_ordering
 from typing import Literal, get_args
 
 MAX_INTEGER = 2**53 - 1
@@ -23,6 +24,9 @@ class AnalysisLimits:
     max_source_bytes: int = 1_048_576
     max_ast_nodes: int = 100_000
     max_ast_depth: int = 100
+    max_modules: int = 100
+    max_import_depth: int = 20
+    max_total_source_bytes: int = 8_388_608
 
     def __post_init__(self) -> None:
         for value in (
@@ -31,17 +35,30 @@ class AnalysisLimits:
             self.max_source_bytes,
             self.max_ast_nodes,
             self.max_ast_depth,
+            self.max_modules,
+            self.max_import_depth,
+            self.max_total_source_bytes,
         ):
             if type(value) is not int or not 0 <= value <= MAX_INTEGER:
                 raise ValueError("Expected a nonnegative safe integer limit")
 
 
-@dataclass(frozen=True, slots=True, order=True)
+@total_ordering
+@dataclass(frozen=True, slots=True)
 class Location:
     """One-based Unicode code point coordinates."""
 
     line: int
     column: int
+    file: str | None = None
+
+    def sort_key(self) -> tuple[str, int, int]:
+        return self.file or "", self.line, self.column
+
+    def __lt__(self, other: object) -> bool:
+        if not isinstance(other, Location):
+            return NotImplemented
+        return self.sort_key() < other.sort_key()
 
 
 @dataclass(frozen=True, slots=True)

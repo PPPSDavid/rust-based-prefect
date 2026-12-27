@@ -1,8 +1,12 @@
-"""Lexical binding rules for the supported single-module Python subset."""
+"""Lexical binding rules for the supported Python subset."""
 
 import ast
 from collections.abc import MutableMapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from .project import Project
 
 from ..core.model import DefinitionKind, Location, WorkflowDefinition
 
@@ -35,6 +39,22 @@ def scalar(expr: ast.expr) -> Scalar | None:
     return None
 
 
+@dataclass(frozen=True, kw_only=True)
+class Reference(Symbol):
+    path: str
+    member: str | None
+    depth: int
+    site: Location
+    dotted: tuple[str, ...] = ()
+    allow_submodule: bool = True
+
+
+@dataclass(frozen=True, kw_only=True)
+class Problem(Symbol):
+    code: str
+    site: Location
+
+
 UNKNOWN = Symbol("unknown")
 IMPORTED = Symbol("imported")
 UNBOUND = Symbol("unbound")
@@ -43,14 +63,15 @@ UNBOUND = Symbol("unbound")
 class Coordinates:
     """Translate AST byte offsets once per line, including non-ASCII prefixes."""
 
-    def __init__(self, source: str):
+    def __init__(self, source: str, file: str | None = None):
+        self.file = file
         self.lines = source.replace("\r\n", "\n").replace("\r", "\n").split("\n")
         self.columns: dict[int, dict[int, int]] = {}
 
     def __call__(self, node: ast.expr | ast.stmt) -> Location:
         line = self.lines[node.lineno - 1]
         if line.isascii():
-            return Location(node.lineno, node.col_offset + 1)
+            return Location(node.lineno, node.col_offset + 1, self.file)
         if node.lineno not in self.columns:
             offsets = {}
             pos = 0
@@ -58,7 +79,9 @@ class Coordinates:
                 offsets[pos] = column
                 pos += len(char.encode())
             self.columns[node.lineno] = offsets
-        return Location(node.lineno, self.columns[node.lineno][node.col_offset])
+        return Location(
+            node.lineno, self.columns[node.lineno][node.col_offset], self.file
+        )
 
 
 def literal(expr: ast.expr | None) -> str | None:
@@ -85,7 +108,15 @@ def display(call: ast.Call, default: str) -> str | None:
 
 
 class Scope:
-    def __init__(self, module: str, loc: Coordinates):
+    def __init__(
+        self,
+        module: str,
+        loc: Coordinates,
+        project: "Project | None" = None,
+        depth: int = 0,
+    ):
+        self.project = project
+        self.depth = depth
         self.module = module
         self.loc = loc
         self.names: MutableMapping[str, Symbol] = {"range": Symbol("range_builtin")}
@@ -104,6 +135,8 @@ class Scope:
         for alias in stmt.names:
             if alias.name == "*":
                 self.names.clear()
+                if self.project:
+                    self.project.wildcards.append(self.loc(stmt))
                 continue
             symbol = IMPORTED
             if isinstance(stmt, ast.Import):
@@ -114,13 +147,33 @@ class Scope:
                 name = alias.asname or alias.name
                 if stmt.level == 0 and stmt.module == self.module:
                     symbol = self.exported(alias.name)
+            if self.project and symbol == IMPORTED:
+                symbol = self.project.reference(self, stmt, alias)
+                old = self.names.get(name)
+                if (
+                    isinstance(symbol, Reference)
+                    and isinstance(old, Reference)
+                    and old.path == symbol.path
+                    and old.member is None
+                    and symbol.member is None
+                ):
+                    symbol = replace(symbol, dotted=old.dotted + symbol.dotted)
             self.names[name] = symbol
 
     def resolve(self, expr: ast.expr) -> Symbol:
         if isinstance(expr, ast.Name):
-            return self.names.get(expr.id, UNKNOWN)
+            symbol = self.names.get(expr.id, UNKNOWN)
+            if self.project and isinstance(symbol, Reference):
+                if symbol.site.file == self.loc.file:
+                    symbol = replace(symbol, depth=self.depth + 1)
+                return self.project.resolve(symbol)
+            return symbol
         if isinstance(expr, ast.Attribute):
             base = self.resolve(expr.value)
+            if isinstance(base, Problem):
+                return base
+            if self.project and isinstance(base, Reference):
+                return self.project.attribute(base, expr.attr)
             if base.role == "module" and expr.attr not in self.modified:
                 return self.exported(expr.attr)
             if base in (IMPORTED, UNBOUND):
@@ -137,10 +190,11 @@ class Scope:
         if not name:
             return UNKNOWN
         loc = self.loc(site)
+        prefix = f"{loc.file}:" if loc.file else ""
         return Symbol(
             "definition",
             WorkflowDefinition(
-                f"d{loc.line}_{loc.column}{self.context}", name, kind, loc
+                f"d{prefix}{loc.line}_{loc.column}{self.context}", name, kind, loc
             ),
             fn,
         )
@@ -201,7 +255,10 @@ class Scope:
             elif isinstance(child, ast.Attribute) and isinstance(
                 child.ctx, (ast.Store, ast.Del)
             ):
-                if self.resolve(child.value).role == "module":
+                base = self.resolve(child.value)
+                if self.project and isinstance(base, Reference):
+                    self.project.modified.add((base.path, child.attr))
+                if base.role == "module":
                     self.modified.add(child.attr)
             elif isinstance(child, (Function, ast.ClassDef)):
                 self.names[child.name] = UNKNOWN
@@ -258,6 +315,8 @@ def discover(tree: ast.Module, scope: Scope) -> tuple[dict[str, Symbol], str | N
             symbol = (
                 scope.factory(value)
                 if isinstance(value, ast.Call)
+                else scope.names.get(value.id, UNKNOWN)
+                if isinstance(value, ast.Name)
                 else scalar(value) or scope.resolve(value)
             )
             scope.invalidate(value)
@@ -268,10 +327,12 @@ def discover(tree: ast.Module, scope: Scope) -> tuple[dict[str, Symbol], str | N
             if isinstance(stmt, ast.If) and main_guard(stmt):
                 guards.append(stmt)
             scope.invalidate(stmt)
+    local_functions = set(tree.body)
     flows = {
         name: s
         for name, s in scope.names.items()
         if s.function
+        and s.function in local_functions
         and s.function.name == name
         and (
             s.role == "dynamic_flow"

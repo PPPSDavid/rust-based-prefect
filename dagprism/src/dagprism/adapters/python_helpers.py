@@ -43,26 +43,34 @@ def bind(fn: Function, arguments: list[Argument]) -> dict[str, Symbol] | None:
 class Frames:
     """Module globals are shared. A caller's locals never leak into a callee."""
 
-    def __init__(self, source: str, module: Scope, limits: AnalysisLimits):
-        self.module = module
+    def __init__(self, limits: AnalysisLimits):
+        self.tables: dict[Function, tuple[Scope, symtable.SymbolTable]] = {}
         self.calls = 0
         self.remaining = limits.max_ast_nodes
         self.depth = limits.max_ast_depth
+
+    def register(self, source: str, tree: ast.Module, module: Scope) -> None:
         table = symtable.symtable(source, "<source>", "exec")
-        self.tables = {(t.get_name(), t.get_lineno()): t for t in table.get_children()}
+        tables = {(t.get_name(), t.get_lineno()): t for t in table.get_children()}
+
+        for stmt in tree.body:
+            if isinstance(stmt, Function):
+                child = tables.get((stmt.name, stmt.lineno))
+                if child is not None:
+                    self.tables[stmt] = (module, child)
 
     def scope(self, fn: Function) -> Scope | None:
-        table = self.tables.get((fn.name, fn.lineno))
-        if table is None:
+        if fn not in self.tables:
             return None
-        scope = Scope(self.module.module, self.module.loc)
-        scope.names = ChainMap({}, self.module.names)
-        scope.modified = self.module.modified
+        module, table = self.tables[fn]
+        scope = Scope(module.module, module.loc, module.project, module.depth)
+        scope.names = ChainMap({}, module.names)
+        scope.modified = module.modified
         for symbol in table.get_symbols():
             if symbol.is_declared_global() and (
                 symbol.is_assigned() or symbol.is_imported()
             ):
-                self.module.names[symbol.get_name()] = UNKNOWN
+                module.names[symbol.get_name()] = UNKNOWN
             if symbol.is_local():
                 scope.names[symbol.get_name()] = (
                     UNKNOWN if symbol.is_parameter() else UNBOUND
@@ -73,6 +81,7 @@ class Frames:
         # Charge each expansion, including task-free fan-out and rejected bodies.
         if depth >= self.depth:
             raise LimitExceeded
+        module, _ = self.tables[fn]
         self.calls += 1
         supported = isinstance(fn, ast.FunctionDef) and not (
             fn.args.vararg or fn.args.kwarg or getattr(fn, "type_params", ())
@@ -83,7 +92,7 @@ class Frames:
                 raise LimitExceeded
             if isinstance(node, ast.Global):
                 for name in node.names:
-                    self.module.names[name] = UNKNOWN
+                    module.names[name] = UNKNOWN
             if node is fn:
                 continue
             if isinstance(node, (ast.Yield, ast.YieldFrom, ast.Await)) or (

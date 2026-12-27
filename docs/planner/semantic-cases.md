@@ -1,6 +1,6 @@
 # Planner semantic cases
 
-These 76 cases are a regression backlog. The **target** column describes what a
+These 92 cases are a regression backlog. The **target** column describes what a
 test should establish. The **phase** column says where to test it. A phase
 assignment alone gives no evidence of coverage. See the
 [current forecast behavior](../concepts/dag-and-forecast.md) for the supported
@@ -119,9 +119,9 @@ and [Continue-As-New](https://docs.temporal.io/workflow-execution/continue-as-ne
 
 ## Python entry selection and imports
 
-See [source analysis](python-source.md) for the single-file boundary. M01–M10
-are targets for a future bounded source provider. Today, imported task calls
-remain unresolved.
+See [project analysis](python-source.md#project-analysis) and the
+[project tests](../../dagprism/tests/test_project.py) for M01–M22. The
+single-string API still treats imports from other files as unresolved.
 
 | ID | Input | Target | Phase |
 | --- | --- | --- | --- |
@@ -132,16 +132,32 @@ remain unresolved.
 | E05 | Guard calls a wrapper | Do not follow the wrapper. | Extraction |
 | E06 | Explicit selector conflicts with guard | Prefer the selector. | Extraction |
 | E07 | Dynamic lookup in guard | Require a selector. | Extraction |
-| M01 | Absolute import | Resolve under the supplied project root. | Later |
-| M02 | Imported task alias | Preserve the original definition. | Later |
-| M03 | Module alias | Resolve qualified calls. | Later |
-| M04 | Relative import | Respect the containing package. | Later |
-| M05 | Re-export | Trace explicit bindings only. | Later |
-| M06 | Circular imports | Stop at the cycle and diagnose unresolved symbols. | Later |
-| M07 | Missing file | Preserve local facts and flag the gap. | Later |
-| M08 | Dynamic import | Never execute user code to resolve it. | Later |
-| M09 | Same symbol in two modules | Keep separate definitions. | Later |
-| M10 | Same definition via two import paths | Deduplicate only with evidence. | Later |
+| M01 | Absolute import | Resolve under the supplied project root. | Extraction |
+| M02 | Imported task alias | Preserve the original definition. | Extraction |
+| M03 | Module alias | Resolve qualified calls. | Extraction |
+| M04 | Relative import | Respect the containing package. | Extraction |
+| M05 | Re-export | Trace explicit bindings only. | Extraction |
+| M06 | Circular imports | Stop at the cycle and diagnose unresolved symbols. | Extraction |
+| M07 | Missing file | Preserve local facts and flag the gap. | Extraction |
+| M08 | Dynamic import | Never execute user code to resolve it. | Extraction |
+| M09 | Same symbol in two modules | Keep separate definitions. | Extraction |
+| M10 | Same definition via two import paths | Deduplicate only with evidence. | Extraction |
+| M11 | Imported helper invokes a task | Expand the helper in its defining module. | Extraction |
+| M12 | Nested imported helpers | Record caller files from outermost to innermost. | Extraction |
+| M13 | Imported map | Preserve sizes and pairwise evidence. | Extraction |
+| M14 | Rebound imported symbol | Honor local shadowing. | Extraction |
+| M15 | Imported plain function | Do not create a task node for the function. | Extraction |
+| M16 | Unused dependency | Leave unrelated facts complete. | Extraction |
+| M17 | Multiple flow modules | Select only a flow defined in the entry file. | Extraction |
+| M18 | Wildcard import | Diagnose ambiguous names. | Extraction |
+| M19 | Paths outside the import root | Reject traversal and absolute paths. | Extraction |
+| M20 | Symlink escape | Reject before reading. | Extraction |
+| M21 | Large import graph | Enforce cumulative budgets. | Extraction |
+| M22 | Repeated imports | Read and parse a module once. | Extraction |
+| M23 | Namespace package | Define explicit search rules. | Later |
+| M24 | Runtime path mutation | Avoid guessing dynamic search paths. | Later |
+| M25 | Conditional imports | Track alternatives explicitly. | Later |
+| M26 | Multiple import roots | Specify precedence and ambiguity rules. | Later |
 
 ## Dependency and mapping regressions
 
