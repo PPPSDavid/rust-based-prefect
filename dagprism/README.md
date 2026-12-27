@@ -54,6 +54,32 @@ the first result, so the graph contains one data edge. Adding
 `wait_for=[first]` to the second submission also records a precedence edge.
 Two submissions without a dependency carry no guarantee of parallel execution.
 
+## Count work before running it
+
+```python
+from dagprism import analyze_flow_source
+
+report = analyze_flow_source("""
+from prefect import flow, task
+
+@task
+def double(x):
+    return x * 2
+
+@flow
+def pipeline():
+    first = double.map(range(1_000_000))
+    double.map(first)
+""")
+assert report["summary"]["planned_task_invocations"] == 2_000_000
+assert report["summary"]["logical_nodes"] == 2
+assert report["graph"]["edges"][0]["binding"] == "pairwise"
+```
+
+Each second-stage call consumes the corresponding first-stage result.
+Replacing the range with a flow parameter of unknown length keeps the
+pairwise relationship and leaves the total unknown.
+
 ## Scope
 
 - Use the default `framework="prefect"` or choose `framework="ironflow"` for

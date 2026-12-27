@@ -13,7 +13,8 @@ from ..core.model import (
     WorkflowGraph,
     WorkflowNode,
 )
-from .dependencies import Argument, Dependencies, LimitExceeded, Value
+from .dependencies import Argument, Dependencies, LimitExceeded
+from .mapping import Value, range_value
 from .protocol import ParseResult
 from .python_symbols import (
     IMPORTED,
@@ -24,6 +25,7 @@ from .python_symbols import (
     Scope,
     Symbol,
     discover,
+    scalar,
 )
 
 
@@ -120,7 +122,11 @@ class Body:
                 )
             )
         expansion = (
-            Expansion("map", None) if operation == "map" else Expansion("single", 1)
+            self.dependencies.map_expansion(
+                arguments, self.scope.loc(call), f"n{len(self.nodes) + 1}"
+            )
+            if operation == "map"
+            else Expansion("single", 1)
         )
         self.nodes.append(
             WorkflowNode(
@@ -162,6 +168,23 @@ class Body:
                     call, "UNRESOLVED_FACTORY", "Cannot determine wrapper identity."
                 )
             return factory
+        if (
+            op == "direct"
+            and target.role == "range_builtin"
+            and not call.keywords
+            and not any(a.unpacked for a in arguments)
+        ):
+            return range_value(
+                [a.value for a in arguments], self.scope.loc(call), self.diagnostics
+            )
+        if (
+            op == "direct"
+            and target.role == "unmapped"
+            and len(arguments) == 1
+            and not call.keywords
+            and not arguments[0].unpacked
+        ):
+            return Value("unmapped", items=(arguments[0].value,))
         if op == "result":
             if isinstance(target, Value) and target.role == "future":
                 return self.dependencies.result(call, target)
@@ -185,11 +208,17 @@ class Body:
                     "Cannot trace an attribute of a task value.",
                 )
             return self.scope.resolve(expr)
-        if isinstance(expr, (ast.Name, ast.Constant)):
+        constant = scalar(expr)
+        if constant is not None:
+            return constant
+        if isinstance(expr, ast.Name):
             return self.scope.resolve(expr)
         if isinstance(expr, (ast.List, ast.Tuple, ast.Set)):
             return self.dependencies.container(
-                [self.expression(item) for item in expr.elts]
+                [self.expression(item) for item in expr.elts],
+                mutable=isinstance(expr, ast.List),
+                sized=not isinstance(expr, ast.Set)
+                and not any(isinstance(item, ast.Starred) for item in expr.elts),
             )
         if isinstance(expr, ast.Dict):
             items = []
@@ -281,7 +310,7 @@ class Body:
             name,
             tuple(self.definitions.values()),
             tuple(self.nodes),
-            tuple(self.dependencies.edges),
+            self.dependencies.resolved_edges(),
         )
         return ParseResult(graph, tuple(self.diagnostics), fn.name)
 

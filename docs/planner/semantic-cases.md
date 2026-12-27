@@ -33,8 +33,8 @@ and [task implementation](https://github.com/PrefectHQ/prefect/blob/main/src/pre
 | P03 | Call both `clean` and `alias` after `alias = clean`, then rebind `alias` | Share the definition only until rebinding. | Extraction |
 | P04 | Wrap one function with two task configurations or use `with_options` | Keep wrappers distinct even at the same function location. Mark identity partial when unresolved. | Contract, Later |
 | P05 | Map over `[]` and over an input of unknown length | Preserve both sites with counts `0` and `null`, respectively. | Contract, Extraction, Comparison |
-| P06 | Map over inputs of lengths two and three | Report a length mismatch if both inputs are known to be mapped. Otherwise mark analysis partial. Never truncate. | Extraction, Later |
-| P07 | Map over two items alongside an explicitly `unmapped` list | Exclude the broadcast list from length checks. If the annotation is unresolved, leave the mapping uncertain. | Later |
+| P06 | Map over inputs of lengths two and three | Report a length mismatch if both inputs are known to be mapped. Otherwise mark analysis partial. Never truncate. | Extraction |
+| P07 | Map over two items alongside an explicitly `unmapped` list | Exclude the broadcast list from length checks. If the annotation is unresolved, leave the mapping uncertain. | Extraction |
 | P08 | Map over 500 items inside `if flag` | Count 500 calls when reached. The entry total is `null` for an unknown flag. | Contract, Extraction |
 | P09 | Two sequential synchronous calls versus two independent submissions | Preserve blocking order for synchronous calls. Independent submissions give no guarantee of parallel execution. | Contract, Extraction |
 | P10 | Three loop iterations, each mapping over two items | One site, two calls per iteration, six total. An unknown trip count makes the total `null`. | Contract, Later |
@@ -146,21 +146,22 @@ remain unresolved.
 ## Dependency and mapping regressions
 
 These cases extend the Python backlog. The [dependency tests](../../dagprism/tests/test_dependencies.py)
-cover source-level edges. Map sizes and instance correspondence remain separate work.
+cover source-level edges. The [mapping tests](../../dagprism/tests/test_mapping.py)
+cover static sizes and instance correspondence.
 
 | ID | Input | Target | Phase |
 | --- | --- | --- | --- |
-| E08 | Map a single task's returned iterable | Do not infer its length from invocation count. | Later |
-| E09 | Shadow the builtin `range` | Do not assume builtin behavior. | Later |
-| E10 | Mutate an aliased list | Drop uncertain member references and lengths. | Extraction, Later |
+| E08 | Map a single task's returned iterable | Do not infer its length from invocation count. | Extraction |
+| E09 | Shadow the builtin `range` | Do not assume builtin behavior. | Extraction |
+| E10 | Mutate an aliased list | Drop uncertain member references and lengths. | Extraction |
 | E11 | Pass a future as data and in `wait_for` | Keep both relation kinds. | Extraction |
 | E12 | Independent maps of equal length | Do not infer an edge or pairing. | Extraction |
-| E13 | Map over a billion elements | Keep the site compact and avoid materialization. | Later |
-| E14 | Range with zero step | Diagnose invalid range. | Later |
+| E13 | Map over a billion elements | Keep the site compact and avoid materialization. | Extraction |
+| E14 | Range with zero step | Diagnose invalid range. | Extraction |
 | E15 | Second positional argument of `map` | Interpret per adapter. | Extraction |
-| E16 | Chain maps over an empty input | Preserve zero across proven mappings. | Later |
+| E16 | Chain maps over an empty input | Preserve zero across proven mappings. | Extraction |
 | E17 | Read a submitted future's result before another submission | Preserve explicit wait. | Extraction |
-| E18 | One known and one unknown input length | Do not assume compatibility. | Later |
+| E18 | One known and one unknown input length | Do not assume compatibility. | Extraction |
 | E19 | Same upstream via several aliases | Deduplicate each relation kind by invocation pair. | Extraction |
 | E20 | Prefect `return_state=True` | Do not assume ordinary submitted future semantics. | Extraction |
 
