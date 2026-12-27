@@ -15,6 +15,25 @@ class Symbol:
     function: Function | None = None
 
 
+@dataclass(frozen=True)
+class Scalar(Symbol):
+    integer: int | None = None
+
+
+def scalar(expr: ast.expr) -> Scalar | None:
+    if isinstance(expr, ast.Constant):
+        return Scalar("scalar", integer=expr.value if type(expr.value) is int else None)
+    if (
+        isinstance(expr, ast.UnaryOp)
+        and isinstance(expr.op, (ast.USub, ast.UAdd))
+        and isinstance(expr.operand, ast.Constant)
+        and type(expr.operand.value) is int
+    ):
+        n = expr.operand.value
+        return Scalar("scalar", integer=-n if isinstance(expr.op, ast.USub) else n)
+    return None
+
+
 UNKNOWN = Symbol("unknown")
 IMPORTED = Symbol("imported")
 UNBOUND = Symbol("unbound")
@@ -68,11 +87,13 @@ class Scope:
     def __init__(self, module: str, loc: Coordinates):
         self.module = module
         self.loc = loc
-        self.names: dict[str, Symbol] = {}
+        self.names: dict[str, Symbol] = {"range": Symbol("range_builtin")}
         self.modified: set[str] = set()
         self.exports = {"task", "flow"}
         if module == "prefect_compat":
             self.exports.update(("gate", "deployment_ref"))
+        else:
+            self.exports.add("unmapped")
 
     def exported(self, name: str) -> Symbol:
         return Symbol(name) if name in self.exports else IMPORTED
@@ -229,7 +250,7 @@ def discover(tree: ast.Module, scope: Scope) -> tuple[dict[str, Symbol], str | N
             symbol = (
                 scope.factory(value)
                 if isinstance(value, ast.Call)
-                else scope.resolve(value)
+                else scalar(value) or scope.resolve(value)
             )
             scope.invalidate(value)
             for t in stmt.targets:

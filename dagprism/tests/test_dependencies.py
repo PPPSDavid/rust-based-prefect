@@ -101,18 +101,22 @@ def test_ironflow_container_does_not_imply_recursive_resolution():
 )
 def test_second_map_argument(framework, kind):
     r = analyze("x=a.submit(); b.map([1], [x])", framework)
-    assert edges(r) == [(1, 2, kind, "unknown")]
+    assert edges(r) == [
+        (1, 2, kind, "broadcast" if framework == "ironflow" else "unknown")
+    ]
     assert r["completeness"]["dependencies"] == "complete"
-    assert r["completeness"]["instance_binding"] == "partial"
-    assert r["summary"]["planned_task_invocations"] is None
+    assert r["completeness"]["instance_binding"] == (
+        "complete" if framework == "ironflow" else "partial"
+    )
+    assert r["summary"]["planned_task_invocations"] == 2
 
 
 def test_map_chain():
     r = analyze("xs=a.map([1,2]); ys=b.map(xs); b.submit(ys,wait_for=xs)")
     assert edges(r) == [
-        (1, 2, "data", "unknown"),
-        (1, 3, "precedence", "unknown"),
-        (2, 3, "data", "unknown"),
+        (1, 2, "data", "pairwise"),
+        (1, 3, "precedence", "collect"),
+        (2, 3, "data", "collect"),
     ]
     assert r["summary"]["logical_nodes"] == 3
     assert r["completeness"]["dependencies"] == "complete"
@@ -224,7 +228,7 @@ def test_unrelated_alias_is_preserved_after_reassignment():
 
 def test_prefect_wait_on_mapped_group():
     r = analyze("x=a.map([1]); b.map([2], wait_for=x)")
-    assert edges(r) == [(1, 2, "precedence", "unknown")]
+    assert edges(r) == [(1, 2, "precedence", "all_to_all")]
 
 
 def test_result_with_timeout_is_not_a_proven_wait():
@@ -240,10 +244,10 @@ def test_ironflow_does_not_flatten_mapped_groups(call):
     assert r["completeness"]["dependencies"] == "partial"
 
 
-def test_map_zip_inputs_are_deferred():
+def test_map_zip_inputs_are_paired():
     r = analyze("xs=a.map([1]); ys=a.map([1]); b.map(xs,ys)")
-    assert edges(r) == [(1, 3, "data", "unknown"), (2, 3, "data", "unknown")]
-    assert r["summary"]["planned_task_invocations"] is None
+    assert edges(r) == [(1, 3, "data", "pairwise"), (2, 3, "data", "pairwise")]
+    assert r["summary"]["planned_task_invocations"] == 3
 
 
 @pytest.mark.parametrize(
@@ -269,4 +273,4 @@ def test_ironflow_direct_wait_for_is_an_ordinary_argument():
 def test_map_names_are_not_instances():
     r = analyze("xs=a.map([1,2]); ys=a.map([3,4])")
     assert edges(r) == [] and r["completeness"]["dependencies"] == "complete"
-    assert all(node["expansion"]["cardinality"] is None for node in r["graph"]["nodes"])
+    assert all(node["expansion"]["cardinality"] == 2 for node in r["graph"]["nodes"])

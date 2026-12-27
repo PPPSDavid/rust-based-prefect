@@ -42,7 +42,7 @@ aliases intact. The two edge kinds answer different questions.
 | `a()` followed by `b.submit()` for synchronous tasks | Precedence from the completed call |
 | `a.submit()` followed by `b.submit()` | No ordering inferred from source order |
 | `a.submit().result()` followed by `b.submit()` | Precedence from the explicitly waited task |
-| `xs = a.map(items)` followed by `b.map(xs)` | Data with unknown instance binding |
+| `xs = a.map(items)` followed by `b.map(xs)` | Pairwise data, even with unknown size |
 
 A blocking call orders every subsequent submission until another blocking
 call carries that ordering transitively. A no-argument `.result()` on a
@@ -60,8 +60,34 @@ argument does not establish automatic resolution. The second positional
 argument of IronFlow `map(values, wait_for=None)` is a wait. In Prefect the
 second positional argument is a task input.
 
-Map sites stay logical. Their cardinality and incident edge bindings remain
-unknown even for literal lists. Uncertain waits, unsupported call options,
+## Map counts and bindings
+
+Each map stays one logical node. For example, `a = clean.map(range(3))`
+followed by `save.map(a)` describes six invocations and one pairwise edge.
+The analyzer counts list and tuple literals, integer ranges with an unshadowed
+builtin and results of prior maps. It follows simple aliases. An empty map
+has cardinality `0`. A flow input or an iterable returned by an ordinary
+task has unknown length (`null`). A possible mutation can invalidate a count.
+
+Prefect maps multiple known iterables positionally (`zip`). Different known
+lengths produce `MAP_LENGTH_MISMATCH` and an unknown count. Scalar constants
+and explicit Prefect `unmapped(...)` inputs are excluded from the length
+check. An unknown input may be iterable, so a known sibling length alone
+cannot establish the count. IronFlow maps only its values argument.
+
+| Relationship | Binding |
+| --- | --- |
+| A mapped result feeds the next map by index | `pairwise` |
+| One consumer takes a whole mapped group where supported | `collect` |
+| Every instance waits for one producer or shares its value | `broadcast` |
+| Every instance waits for or shares the whole upstream group | `all_to_all` |
+| One future appears in a mapped list at an unspecified position in the graph | `unknown` |
+
+Equal lengths alone imply no relationship. Counts use integer arithmetic
+without expanding ranges. A mapped size above the JSON safe integer limit
+produces `CARDINALITY_OUT_OF_RANGE`.
+
+Uncertain waits, unsupported call options,
 unpacking, transformed task values and possible collection mutations can
 make dependency analysis partial. Known task counts survive dependency-only
 gaps. The adapter neither evaluates user expressions nor validates every

@@ -137,8 +137,8 @@ def test_unicode_column_and_map():
     r = check(BASE + " 文 = 1; clean.map([])")
     (node,) = r["graph"]["nodes"]
     assert node["location"] == {"line": 6, "column": 9}
-    assert node["expansion"] == {"strategy": "map", "cardinality": None}
-    assert "UNKNOWN_CARDINALITY" in codes(r)
+    assert node["expansion"] == {"strategy": "map", "cardinality": 0}
+    assert r["status"] == "complete"
 
 
 def test_ironflow_references():

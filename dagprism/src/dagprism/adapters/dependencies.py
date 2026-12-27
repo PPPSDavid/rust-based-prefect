@@ -1,31 +1,25 @@
 """Bounded provenance of Python values within a single straight-line flow."""
 
 import ast
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Literal
 
 from ..core.model import (
     AnalysisLimits,
+    Binding,
     Diagnostic,
+    Expansion,
     Location,
     Relationship,
     WorkflowEdge,
     WorkflowNode,
 )
+from .mapping import Value, binding, expansion
 from .python_symbols import UNKNOWN, Coordinates, Symbol
 
 
 class LimitExceeded(Exception):
     pass
-
-
-@dataclass(frozen=True, eq=False)
-class Value(Symbol):
-    """An invocation result or a shared container of references. Never expand maps."""
-
-    producer: str | None = None
-    items: tuple[Symbol, ...] = ()
-    epoch: int = 0
 
 
 @dataclass(frozen=True)
@@ -104,9 +98,14 @@ class Dependencies:
         self.limits = limits
         self.diagnostics = diagnostics
         self.edges: list[WorkflowEdge] = []
+        self.bindings: dict[tuple[str, str, Relationship], Binding] = {}
+        self.unpaired: set[str] = set()
+        self.invalid_maps: set[str] = set()
         # A submit never consumes the ordering guarantee of a prior wait.
         self.barriers: dict[str, Location] = {}
         self.mapped: set[str] = set()
+        # Keep references alive so identity keys cannot be reused during this parse.
+        self.escaped: dict[int, tuple[Value, str]] = {}
         self.epoch = 0
         self.visits = 0
 
@@ -119,9 +118,20 @@ class Dependencies:
             Diagnostic(code, message, ("dependencies",), location=self.loc(site))
         )
 
-    def container(self, items: list[Symbol], *, dictionary: bool = False) -> Value:
+    def container(
+        self,
+        items: list[Symbol],
+        *,
+        dictionary: bool = False,
+        sized: bool = False,
+        mutable: bool = False,
+    ) -> Value:
         return Value(
-            "dict" if dictionary else "container", items=tuple(items), epoch=self.epoch
+            "dict" if dictionary else "container",
+            items=tuple(items),
+            epoch=self.epoch,
+            size=len(items) if sized else None,
+            mutable=mutable or dictionary,
         )
 
     def result(self, call: ast.Call, value: Value) -> Symbol:
@@ -136,21 +146,63 @@ class Dependencies:
         self.barriers.setdefault(value.producer, self.loc(call))
         return Value("result", producer=value.producer)
 
+    def map_expansion(
+        self, arguments: list[Argument], site: Location, node_id: str
+    ) -> Expansion:
+        if (self.ironflow and not valid_ironflow_map(arguments)) or any(
+            a.unpacked for a in arguments
+        ):
+            self.unpaired.add(node_id)
+            return Expansion("unknown", None)
+        inputs = [
+            UNKNOWN if id(a.value) in self.escaped else a.value
+            for i, a in enumerate(arguments)
+            if self.usage(a, i, "map") == "data"
+        ]
+        before = len(self.diagnostics)
+        result = expansion(
+            inputs, self.epoch, site, self.diagnostics, ironflow=self.ironflow
+        )
+        if any(
+            d.code in ("MAP_LENGTH_MISMATCH", "MAP_MISSING_ITERABLE")
+            for d in self.diagnostics[before:]
+        ):
+            self.invalid_maps.add(node_id)
+        if len(self.diagnostics) > before or result.strategy == "unknown":
+            self.unpaired.add(node_id)
+        return result
+
     def edge(
-        self, source: str, target: str, kind: Relationship, location: Location
+        self,
+        source: str,
+        target: str,
+        kind: Relationship,
+        location: Location,
+        *,
+        whole: bool = False,
+        paired: bool = False,
     ) -> None:
         if len(self.edges) >= self.limits.max_graph_edges:
             raise LimitExceeded
-        self.edges.append(
-            WorkflowEdge(
-                source,
-                target,
-                kind,
-                "unknown"
-                if source in self.mapped or target in self.mapped
-                else "direct",
-                location,
-            )
+        relation = binding(
+            source_map=source in self.mapped,
+            target_map=target in self.mapped,
+            wait=kind == "precedence",
+            whole=whole,
+            paired=paired
+            and target not in self.unpaired
+            and source not in self.invalid_maps,
+        )
+        key = (source, target, kind)
+        if self.bindings.setdefault(key, relation) != relation:
+            # One logical relation cannot encode both pairwise and shared consumption.
+            self.bindings[key] = "unknown"
+        self.edges.append(WorkflowEdge(source, target, kind, relation, location))
+
+    def resolved_edges(self) -> tuple[WorkflowEdge, ...]:
+        return tuple(
+            replace(e, binding=self.bindings[e.source, e.target, e.kind])
+            for e in self.edges
         )
 
     def connect(
@@ -162,7 +214,16 @@ class Dependencies:
                 arg.site, "UNRESOLVED_ARGUMENTS", "Cannot resolve argument unpacking."
             )
             return
-        stack = [(arg.value, 0)]
+        shared = (
+            mapping
+            and not wait
+            and isinstance(arg.value, Value)
+            and arg.value.role == "unmapped"
+        )
+        root = (
+            arg.value.items[0] if isinstance(arg.value, Value) and shared else arg.value
+        )
+        stack = [(root, 0)]
         seen: set[tuple[int, int]] = set()
         location = self.loc(arg.site)
         while stack:
@@ -170,25 +231,40 @@ class Dependencies:
             self.visits += 1
             if self.visits > self.limits.max_ast_nodes + self.limits.max_graph_edges:
                 raise LimitExceeded
+            escape = self.escaped.get(id(value))
             if (
                 isinstance(value, Value)
-                and value.epoch != self.epoch
+                and (value.epoch != self.epoch or (escape and escape[1] != node.id))
                 and value.role in ("container", "dict", "map")
             ):
                 self.partial(
                     arg.site,
                     "MUTATED_INPUT",
-                    "An unsupported operation may have changed this collection.",
+                    "This collection may have changed after a write or call.",
+                )
+                continue
+            if isinstance(value, Value) and value.role == "unmapped":
+                self.partial(
+                    arg.site,
+                    "UNRESOLVED_INPUT",
+                    "Only top-level unmapped inputs are supported.",
                 )
                 continue
             if isinstance(value, Value) and value.role in ("container", "dict"):
-                if value.role == "dict" and depth == 0 and (mapping or wait):
+                if (
+                    value.role == "dict"
+                    and depth == 0
+                    and (mapping or wait)
+                    and not shared
+                ):
                     self.partial(
                         arg.site,
                         "UNRESOLVED_INPUT",
                         "Iterating a dictionary cannot establish dependencies on its values.",
                     )
                     continue
+                if value.mutable and not wait and (not mapping or shared or depth > 0):
+                    self.escaped[id(value)] = (value, node.id)
                 key = (id(value), min(depth, 2))
                 if key not in seen:
                     seen.add(key)
@@ -213,7 +289,12 @@ class Dependencies:
                 )
                 continue
             self.edge(
-                value.producer, node.id, "precedence" if wait else "data", location
+                value.producer,
+                node.id,
+                "precedence" if wait else "data",
+                location,
+                whole=shared,
+                paired=depth == 0 and value.role == "map",
             )
             if self.ironflow and wait:
                 # IronFlow waits on the coordinator before returning from submit.
@@ -264,4 +345,9 @@ class Dependencies:
         if state_return or node.invocation == "unknown":
             return UNKNOWN
         role = "map" if mapping else "future" if op == "submit" else "result"
-        return Value(role, producer=node.id, epoch=self.epoch)
+        return Value(
+            role,
+            producer=node.id,
+            epoch=self.epoch,
+            size=node.expansion.cardinality if mapping else None,
+        )
