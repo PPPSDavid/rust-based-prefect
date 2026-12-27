@@ -28,7 +28,7 @@ def _plane(tmp_path: Path) -> InMemoryControlPlane:
     return InMemoryControlPlane(history_path=str(tmp_path / "proc-term.jsonl"))
 
 
-def _wait_for_registered_worker(
+def _wait_for_started_worker(
     plane: InMemoryControlPlane,
     *,
     task_name: str | None = None,
@@ -39,7 +39,10 @@ def _wait_for_registered_worker(
         run = plane.latest_flow()
         if run is not None:
             workers = task_process_registry().snapshot_for_flow(run.run_id)
-            if workers:
+            if any(
+                not worker.starting and worker.process.pid is not None
+                for worker in workers
+            ):
                 if task_name is None:
                     return run
                 page = plane.list_task_runs(run.run_id, limit=50)
@@ -50,7 +53,7 @@ def _wait_for_registered_worker(
                     return run
         time.sleep(0.05)
     raise AssertionError(
-        "expected a registered child process"
+        "expected a started child process"
         + (f" for task {task_name!r}" if task_name else "")
         + " before timeout"
     )
@@ -74,9 +77,9 @@ def test_cancel_kills_blind_sleep_process(tmp_path: Path) -> None:
 
     thread = threading.Thread(target=_run, daemon=True)
     thread.start()
-    run = _wait_for_registered_worker(plane)
+    run = _wait_for_started_worker(plane)
     workers = task_process_registry().snapshot_for_flow(run.run_id)
-    assert workers, "expected a registered child process"
+    assert workers, "expected a started child process"
     pid = workers[0].process.pid
     assert pid is not None
 
@@ -118,7 +121,7 @@ def test_terminate_pause_then_prepare_resume_reruns_interrupted(tmp_path: Path) 
     thread = threading.Thread(target=_run, daemon=True)
     thread.start()
     # Wait until blind_sleep is running (return_none must already be COMPLETED).
-    run = _wait_for_registered_worker(plane, task_name="blind_sleep")
+    run = _wait_for_started_worker(plane, task_name="blind_sleep")
     assert run is not None
     prior_tasks = plane.list_task_runs(run.run_id, limit=50).items
     assert any(
