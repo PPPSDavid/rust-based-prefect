@@ -28,6 +28,46 @@ one definition, two planned invocations and one data edge from `n1` to `n2`.
 The edge location points to the consuming argument. Read `completeness` before
 interpreting a missing edge or a count.
 
+## Ordinary Python helpers
+
+A plain function contributes no task node. DagPrism follows direct calls to
+undecorated, synchronous module-level helpers in the same file. For example,
+replace the flow in the example above with the following code.
+
+```python
+def stage(x):
+    return clean.submit(x)
+
+@flow
+def pipeline():
+    first = stage(" hello ")
+    return stage(first)
+```
+
+The graph still contains one task definition and two submissions linked by a
+data edge. Both nodes point to the same line inside `stage`. To distinguish
+the two calls, inspect `node["extensions"]["python"]["call_path"]`. This list
+contains the helper call sites from outermost to innermost, using one-based
+line and column coordinates. Direct flow nodes omit this extension.
+
+Helpers can call other helpers. Each call has fresh local bindings and uses
+module globals. Arguments and return values carry known task identities,
+future references and sequence sizes across the call. The analyzer follows
+simple aliases, fixed positional and keyword parameters, scalar literal
+defaults and straight-line statements up to the first return. It never runs
+the helper. A plain function with a method named `submit` or `map` still
+requires evidence of a task wrapper.
+
+| Diagnostic | What the analyzer could not establish |
+| --- | --- |
+| `UNSUPPORTED_HELPER` | A straight-line synchronous body with a supported signature. Generators, branches, loops, variadic parameters and non-scalar defaults are opaque. |
+| `UNRESOLVED_HELPER_ARGUMENTS` | A unique binding of actual arguments to parameters, including calls with unpacking. |
+| `RECURSIVE_HELPER` | The number of calls through a direct or indirect recursive path. Expansion stops at re-entry. |
+
+These gaps leave the report partial with an unknown total. Calls already
+discovered remain visible. The same expression limits apply inside a helper,
+including loss of provenance through arbitrary transformations.
+
 ## Logical dependencies
 
 Edges connect call sites in the selected flow. The Python adapter tracks
@@ -124,7 +164,9 @@ module can run or model arbitrary side effects, reflection or monkey patches.
 Pass `limits=AnalysisLimits(...)` from `dagprism` to override defaults.
 Source is capped at 1 MiB UTF-8 before parsing. After parsing and before symbol
 analysis, the tree is checked against 100,000 AST nodes and depth 100 (root at
-one). The graph budget is 10,000 nodes and 50,000 edges. Exceeding a budget
+one). Helper expansion has a separate cumulative budget of `max_ast_nodes`,
+charging each visited function tree again on each call, even when it emits no
+tasks. Nested helper calls are capped by `max_ast_depth`. The graph budget is 10,000 nodes and 50,000 edges. Exceeding a budget
 returns `ANALYSIS_LIMIT_EXCEEDED`. Candidate edges count before normalization.
 The adapter also bounds reference traversal by the sum of the AST node and
 edge limits, so reusing large collections cannot cause unbounded analysis. These checks cannot bound parser memory or

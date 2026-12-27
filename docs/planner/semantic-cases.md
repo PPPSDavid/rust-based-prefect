@@ -115,7 +115,7 @@ and [Continue-As-New](https://docs.temporal.io/workflow-execution/continue-as-ne
 | C06 | Valid entry with no nodes versus missing entry | Return a complete empty graph for the former and an error with `graph: null` for the latter. | Contract |
 | C07 | Remove extensions or change UI labels | Preserve all canonical calculations. | Contract |
 | C08 | Duplicate IDs, dangling references, negative counts or integers outside JavaScript's safe range | Reject duplicates, invalid references and negative counts. Prevent silent rounding of oversized values. | Contract |
-| C09 | Call a helper twice when it contains one task site | Retain both calling contexts despite the shared location. Report partial analysis if unsupported. | Later |
+| C09 | Call a helper twice when it contains one task site | Retain both [calling contexts](python-source.md#ordinary-python-helpers) despite the shared location. Report partial analysis if unsupported. | Extraction |
 
 ## Python entry selection and imports
 

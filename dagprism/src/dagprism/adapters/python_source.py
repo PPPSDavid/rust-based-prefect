@@ -1,7 +1,6 @@
 """Single-file Python adapter. No user imports, evaluation or filesystem lookup."""
 
 import ast
-import symtable
 
 from ..core.model import (
     DIMENSIONS,
@@ -9,6 +8,7 @@ from ..core.model import (
     Diagnostic,
     Expansion,
     Invocation,
+    Location,
     WorkflowDefinition,
     WorkflowGraph,
     WorkflowNode,
@@ -16,6 +16,7 @@ from ..core.model import (
 from .dependencies import Argument, Dependencies, LimitExceeded
 from .mapping import Value, range_value
 from .protocol import ParseResult
+from .python_helpers import Frames, bind
 from .python_symbols import (
     IMPORTED,
     UNBOUND,
@@ -52,7 +53,11 @@ def error(code: str, message: str) -> ParseResult:
 
 
 class Body:
-    def __init__(self, scope: Scope, limits: AnalysisLimits):
+    def __init__(self, scope: Scope, limits: AnalysisLimits, frames: Frames):
+        self.frames = frames
+        self.active: set[Function] = set()
+        self.path: list[Location] = []
+        self.paths: list[tuple[str, tuple[Location, ...]]] = []
         self.scope = scope
         self.limits = limits
         self.reach_unknown = False
@@ -141,7 +146,43 @@ class Body:
             )
         )
 
+        if self.path:
+            self.paths.append((self.nodes[-1].id, tuple(self.path)))
         return self.dependencies.invocation(self.nodes[-1], arguments, operation)
+
+    def helper(self, call: ast.Call, fn: Function, arguments: list[Argument]) -> Symbol:
+        if fn in self.active:
+            self.warn(call, "RECURSIVE_HELPER", "Recursive helper expansion stopped.")
+        elif (
+            not self.frames.supported(fn, len(self.path))
+            or (local := self.frames.scope(fn)) is None
+        ):
+            self.warn(
+                call,
+                "UNSUPPORTED_HELPER",
+                "Expected a synchronous straight-line helper with fixed parameters and scalar defaults.",
+            )
+        elif (values := bind(fn, arguments)) is None:
+            self.warn(
+                call,
+                "UNRESOLVED_HELPER_ARGUMENTS",
+                "Cannot bind helper arguments statically.",
+            )
+        else:
+            # A factory inside the helper creates a fresh wrapper per call.
+            local.context = f"_c{self.frames.calls}"
+            local.names.update(values)
+            caller, self.scope = self.scope, local
+            self.path.append(local.loc(call))
+            self.active.add(fn)
+            try:
+                return self.run_body(fn)
+            finally:
+                self.active.remove(fn)
+                self.path.pop()
+                self.scope = caller
+        self.dependencies.invalidate()
+        return UNKNOWN
 
     def call(self, call: ast.Call) -> Symbol:
         factory = self.scope.factory(call)
@@ -185,6 +226,8 @@ class Body:
             and not arguments[0].unpacked
         ):
             return Value("unmapped", items=(arguments[0].value,))
+        if op == "direct" and target.role == "function" and target.function:
+            return self.helper(call, target.function, arguments)
         if op == "result":
             if isinstance(target, Value) and target.role == "future":
                 return self.dependencies.result(call, target)
@@ -271,6 +314,15 @@ class Body:
             self.expression(stmt.value)
         elif isinstance(stmt, (ast.Assign, ast.AnnAssign)):
             if stmt.value is None:
+                if isinstance(stmt, ast.AnnAssign) and not isinstance(
+                    stmt.target, ast.Name
+                ):
+                    self.warn(
+                        stmt,
+                        "UNSUPPORTED_ASSIGNMENT",
+                        "Annotation target may contain calls.",
+                    )
+                    self.dependencies.invalidate()
                 return
             symbol = self.expression(stmt.value)
             for t in stmt.targets if isinstance(stmt, ast.Assign) else [stmt.target]:
@@ -294,38 +346,27 @@ class Body:
             self.dependencies.invalidate()
             self.reach_unknown = True
 
-    def extract(self, fn: Function, name: str) -> ParseResult:
+    def run_body(self, fn: Function) -> Symbol:
         for stmt in fn.body:
             if isinstance(stmt, ast.Return):
-                if stmt.value:
-                    self.expression(stmt.value)
-                break
+                return self.expression(stmt.value) if stmt.value else UNKNOWN
             if isinstance(stmt, ast.Raise):
                 self.warn(
                     stmt, "UNSUPPORTED_CONTROL_FLOW", "Explicit raise ends analysis."
                 )
                 break
             self.statement(stmt)
+        return UNKNOWN
+
+    def extract(self, fn: Function, name: str) -> ParseResult:
+        self.run_body(fn)
         graph = WorkflowGraph(
             name,
             tuple(self.definitions.values()),
             tuple(self.nodes),
             self.dependencies.resolved_edges(),
         )
-        return ParseResult(graph, tuple(self.diagnostics), fn.name)
-
-
-def local_bindings(source: str, fn: Function, scope: Scope) -> bool:
-    table = symtable.symtable(source, "<source>", "exec")
-    for child in table.get_children():
-        if child.get_name() == fn.name and child.get_lineno() == fn.lineno:
-            for symbol in child.get_symbols():
-                if symbol.is_local():
-                    scope.names[symbol.get_name()] = (
-                        UNKNOWN if symbol.is_parameter() else UNBOUND
-                    )
-            return True
-    return False
+        return ParseResult(graph, tuple(self.diagnostics), fn.name, tuple(self.paths))
 
 
 class PythonAdapter:
@@ -364,9 +405,11 @@ class PythonAdapter:
                     "ENTRYPOINT_NOT_FOUND", "No matching module-level flow definition."
                 )
             fn = selected.function
-            if not local_bindings(source, fn, scope):
+            frames = Frames(source, scope, limits)
+            local = frames.scope(fn)
+            if local is None:
                 return error("UNSUPPORTED_SCOPE", "Cannot resolve function scope.")
-            return Body(scope, limits).extract(fn, selected.definition.name)
+            return Body(local, limits, frames).extract(fn, selected.definition.name)
         except (LimitExceeded, RecursionError):
             return error(
                 "ANALYSIS_LIMIT_EXCEEDED",

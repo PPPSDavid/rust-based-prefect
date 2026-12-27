@@ -85,6 +85,8 @@ pairwise relationship and leaves the total unknown.
 - Use the default `framework="prefect"` or choose `framework="ironflow"` for
   `prefect_compat` imports. Select an entry point by Python function name.
 - Inspect straight-line calls, submissions, map sites and opaque subflows.
+  Follow same-file synchronous Python helpers and inspect the call path for
+  each task they invoke. Helpers themselves contribute no task nodes.
   Unresolved imports, dynamic control flow and unknown map sizes can leave
   gaps. Check `completeness` and `diagnostics` before using a count.
 - Source analysis produces static facts. Runtime forecasts and observations

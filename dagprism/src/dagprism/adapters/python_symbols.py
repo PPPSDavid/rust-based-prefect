@@ -1,6 +1,7 @@
 """Lexical binding rules for the supported single-module Python subset."""
 
 import ast
+from collections.abc import MutableMapping
 from dataclasses import dataclass
 
 from ..core.model import DefinitionKind, Location, WorkflowDefinition
@@ -87,7 +88,8 @@ class Scope:
     def __init__(self, module: str, loc: Coordinates):
         self.module = module
         self.loc = loc
-        self.names: dict[str, Symbol] = {"range": Symbol("range_builtin")}
+        self.names: MutableMapping[str, Symbol] = {"range": Symbol("range_builtin")}
+        self.context = ""
         self.modified: set[str] = set()
         self.exports = {"task", "flow"}
         if module == "prefect_compat":
@@ -137,11 +139,17 @@ class Scope:
         loc = self.loc(site)
         return Symbol(
             "definition",
-            WorkflowDefinition(f"d{loc.line}_{loc.column}", name, kind, loc),
+            WorkflowDefinition(
+                f"d{loc.line}_{loc.column}{self.context}", name, kind, loc
+            ),
             fn,
         )
 
     def bind_function(self, fn: Function) -> None:
+        # Defaults and decorators can rebind previously discovered helpers.
+        for expr in [*fn.decorator_list, *fn.args.defaults, *fn.args.kw_defaults]:
+            if expr is not None:
+                self.invalidate(expr)
         symbol = Symbol("function", function=fn) if not fn.decorator_list else UNKNOWN
         if len(fn.decorator_list) == 1:
             decorator = fn.decorator_list[0]
