@@ -25,7 +25,7 @@ Use **Aggregated fan-out** to understand structure; use **Task runs** to debug i
   <img alt="DAG toolbar toggling Task runs (one node per mapped child) and Aggregated fan-out (one planned dbl node)" src="../assets/readme/ui-dag-modes.gif" width="900">
 </video>
 
-## Static forecast (`static-planner/`)
+## Static forecast (`dagprism/`)
 
 When a `@flow` starts, IronFlow compiles the flow function source into a **manifest** (nodes + edges) and a **forecast** (task count, critical path, parallelism). This powers the **Aggregated fan-out** DAG mode and assigns **`planned_node_id`** values to task runs at execution time.
 

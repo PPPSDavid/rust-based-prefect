@@ -22,7 +22,7 @@ Last updated: 2026-09-04.
 
 - `rust-engine/`: deterministic state-machine kernel (`engine.rs` `validate_transition`) and append-only event model. FFI stays ctypes C ABI (no PyO3).
 - `python-shim/`: Prefect-style ergonomics (`@flow`, `@task`, `submit`, `map`, `wait_for`, **`deployment_ref` / subflows**) with compatibility runtime + optional FastAPI extra `server`. **`ThreadPoolTaskRunner`**: concurrent `submit` + `map`. **`ProcessPoolTaskRunner`**: registered child processes per task (cancel/terminate SIGTERM→SIGKILL).
-- `static-planner/`: static graph IR + forecast for supported flow subset (`@flow` body, `submit`/`map`, repeated tasks, `@task(name=...)`, UI DAG logical/expanded).
+- `dagprism/`: static graph IR + forecast for supported flow subset (`@flow` body, `submit`/`map`, repeated tasks, `@task(name=...)`, UI DAG logical/expanded).
 - `benchmarks/`: `perf_matrix.py` (control-plane matrix) and `compare_prefect_vs_ironflow.py` (A/B vs Prefect). Do not split `perf_matrix.py` in 0.3.0.
 - Native wheel = production; Python fallbacks = degraded in-process authoring.
 
@@ -60,7 +60,7 @@ Last updated: 2026-09-04.
 
 ## Useful Commands
 
-- Python tests: `python3 -m pytest python-shim/tests static-planner/tests benchmarks/tests`
+- Python tests: `python3 -m pytest python-shim/tests dagprism/tests benchmarks/tests`
 - Rust tests: `cargo test --manifest-path rust-engine/Cargo.toml`
 - Lint wrapper: `bash scripts/lint.sh` (ruff/ty/fmt/clippy + `scripts/code_metrics.py`)
 - Perf gate: `python3 benchmarks/perf_matrix.py run --preset lite --repetitions 1 --warmups 0 --jobs 2`

@@ -14,7 +14,7 @@ uv sync --locked --group dev
 cargo build --manifest-path rust-engine/Cargo.toml
 ```
 
-This uses the root workspace (`python-shim` + `static-planner`) and the committed `uv.lock`. Prefer `uv run --locked python scripts/test.py …` / `uv run ruff …` afterward.
+This uses the root workspace (`python-shim` + `dagprism`) and the committed `uv.lock`. Prefer `uv run --locked python scripts/test.py …` / `uv run ruff …` afterward.
 
 **Conda (optional; full desktop stack including Prefect pin):**
 
@@ -69,7 +69,7 @@ cargo clippy --manifest-path rust-engine/Cargo.toml --all-targets -- -D warnings
 
 **File size caps** (enforced by `scripts/code_metrics.py`, not ruff):
 
-- New production files in `python-shim/src`, `rust-engine/src`, `static-planner/src`, `frontend/src`: **≤800 lines**.
+- New production files in `python-shim/src`, `rust-engine/src`, `dagprism/src`, `frontend/src`: **≤800 lines**.
 - Existing files must not cross **1000 lines** unless they are on the allowlist in `scripts/metrics/baseline.json`, and allowlisted files **must not grow**.
 - Function complexity: ruff `C901` (McCabe, max 20) and clippy `too_many_lines` (threshold 120).
 

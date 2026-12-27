@@ -9,9 +9,9 @@ def test_report_across_hash_seeds_without_site_packages():
     code = """
 import sys
 sys.path.insert(0,sys.argv[1])
-from static_planner.core.model import *
-from static_planner.core.analysis import analyze_graph
-from static_planner.contracts.analysis import Source, dumps, to_report
+from dagprism.core.model import *
+from dagprism.core.analysis import analyze_graph
+from dagprism.contracts.analysis import Source, dumps, to_report
 nodes=tuple(WorkflowNode(n,'整理',None,'task','submitted','unconditional',Expansion('single',1)) for n in 'abc')
 edges=tuple({WorkflowEdge(n,"c","data","unknown",Location(i,1)) for n in "ab" for i in (4,10)})
 diagnostic=Diagnostic("LIMIT","Limit reached",tuple({"structure","identity","dependencies"}))

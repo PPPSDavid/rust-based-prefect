@@ -12,6 +12,10 @@ Write flows the way you already know. IronFlow runs them **in-process** (no serv
 
 > **Subset, not a drop-in.** Import **`prefect_compat`**, not `prefect`. See the [compatibility matrix](https://pppsdavid.github.io/rust-based-prefect/compatibility/) for what is supported vs Prefect OSS 3.x. This is an independent prototype, not an official Prefect distribution.
 
+**Want to inspect a flow without running it?** [DagPrism](dagprism/README.md)
+analyzes Prefect and IronFlow Python source locally. It identifies task definitions
+and call sites and reports where the analysis is incomplete.
+
 ## Highlights
 
 - **Familiar authoring** — `@flow`, `@task`, `submit()`, `map()`, retries, deployments, and a CLI (`ironflow deploy` / `serve`).

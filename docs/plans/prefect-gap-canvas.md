@@ -13,7 +13,7 @@
 | Prefect get-started | https://docs.prefect.io/v3/get-started |
 | Prefect concepts / how-tos | https://docs.prefect.io/llms.txt (v3 concepts + how-to-guides) |
 | Prefect OSS tree | https://github.com/PrefectHQ/prefect (`src/prefect/*` client orchestration surface) |
-| IronFlow code | `python-shim/src/prefect_compat/`, `rust-engine/`, `frontend/`, `static-planner/` |
+| IronFlow code | `python-shim/src/prefect_compat/`, `rust-engine/`, `frontend/`, `dagprism/` |
 | In-flight | Open PR [#50](https://github.com/PPPSDavid/rust-based-prefect/pull/50) task resume / result cache |
 
 Related workflow: [compatibility_review_workflow.md](../compatibility_review_workflow.md).
@@ -60,7 +60,7 @@ IronFlow is **not** aiming at Prefect Cloud, the integration marketplace, or ful
 | Lifecycle hooks | `on_running` / `on_failure` / … | `transition_hooks` / `on_transition` edges | Explicit FSM edges |
 | Flow terminal state | Return value / `State` objects | Default `final_state="wait_all"` (+ `detach` / `explicit`) | Concurrent-submit correctness |
 | Calendar waits | Pause / input / automations | First-class `gate(...)` task | Deterministic in-flow barrier |
-| Static planning | Runtime-dynamic first | `static-planner` forecast + UI modes | Pre-run visibility |
+| Static planning | Runtime-dynamic first | `dagprism` forecast + UI modes | Pre-run visibility |
 | Auth | Cloud RBAC / SSO | Optional HTTP Basic only | Self-hosted MVP |
 | Work pools | Many infra types | Process (+ HTTP claim) | Avoid infra sprawl |
 | Blocks / integrations | Large ecosystem | Not a focus | Wrong layer for Rust-first core |

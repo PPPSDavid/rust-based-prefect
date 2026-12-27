@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SUITES = "python-shim/tests static-planner/tests benchmarks/tests scripts/tests"
+SUITES = "python-shim/tests dagprism/tests benchmarks/tests scripts/tests"
 
 
 def build_engine(*, release: bool = False) -> Path:
@@ -41,7 +41,7 @@ def build_engine(*, release: bool = False) -> Path:
 
 
 def test_environment(library: Path) -> dict[str, str]:
-    sources = [ROOT / "python-shim/src", ROOT / "static-planner/src", ROOT]
+    sources = [ROOT / "python-shim/src", ROOT / "dagprism/src", ROOT]
     return {
         **os.environ,
         "PYTHONPATH": os.pathsep.join(map(str, sources)),

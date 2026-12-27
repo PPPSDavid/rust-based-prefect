@@ -17,7 +17,7 @@ path = "rust-engine/src"
 suffixes = [".rs"]
 
 [[roots]]
-path = "static-planner/src"
+path = "dagprism/src"
 suffixes = [".py"]
 
 [[roots]]

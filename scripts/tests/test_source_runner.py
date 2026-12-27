@@ -41,6 +41,6 @@ def test_inherited_overrides_are_replaced(
     assert env["IRONFLOW_RUST_LIB"] == str(library)
     assert env["PYTHONPATH"].split(os.pathsep) == [
         str(runner.ROOT / "python-shim/src"),
-        str(runner.ROOT / "static-planner/src"),
+        str(runner.ROOT / "dagprism/src"),
         str(runner.ROOT),
     ]

@@ -5,10 +5,9 @@ from dataclasses import replace
 from importlib.resources import files
 
 import pytest
-from jsonschema import Draft202012Validator
-from static_planner.contracts.analysis import Source, dumps, to_report
-from static_planner.core.analysis import analyze_graph
-from static_planner.core.model import (
+from dagprism.contracts.analysis import Source, dumps, to_report
+from dagprism.core.analysis import analyze_graph
+from dagprism.core.model import (
     DIMENSIONS,
     Diagnostic,
     Expansion,
@@ -18,11 +17,12 @@ from static_planner.core.model import (
     WorkflowGraph,
     WorkflowNode,
 )
+from jsonschema import Draft202012Validator
 
 
 @pytest.fixture(scope="module")
 def validator():
-    path = files("static_planner").joinpath("contracts", "analysis-0.1.schema.json")
+    path = files("dagprism").joinpath("contracts", "analysis-0.1.schema.json")
     schema = json.loads(path.read_text(encoding="utf-8"))
     assert schema["$schema"] == "https://json-schema.org/draft/2020-12/schema"
     Draft202012Validator.check_schema(schema)

@@ -155,7 +155,7 @@ This probe calls only the projection method. It supplies no evidence of instance
 pairing and exercises neither the scheduler nor the UI.
 
 ```bash
-PYTHONPATH=python-shim/src:static-planner/src uv run --locked python - <<'PY'
+PYTHONPATH=python-shim/src:dagprism/src uv run --locked python - <<'PY'
 from prefect_compat.control_plane.dag import DagMixin
 
 def project(k, linked):
@@ -211,7 +211,7 @@ Run on Linux with the default Cargo target directory.
 
 ```bash
 cargo build --locked --lib --manifest-path rust-engine/Cargo.toml
-PYTHONPATH=python-shim/src:static-planner/src \
+PYTHONPATH=python-shim/src:dagprism/src \
   IRONFLOW_RUST_LIB="$PWD/rust-engine/target/debug/libironflow_engine.so" \
   uv run --locked python check_empty_map.py
 ```

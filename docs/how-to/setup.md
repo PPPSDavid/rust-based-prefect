@@ -75,7 +75,7 @@ Task-runner–related optional variables (**`IRONFLOW_TASK_RUNNER`**, **`IRONFLO
 - Optionally run tests from the repo root:
 
 ```bash
-python -m pytest python-shim/tests static-planner/tests benchmarks/tests
+python -m pytest python-shim/tests dagprism/tests benchmarks/tests
 cargo test --manifest-path rust-engine/Cargo.toml
 ```
 

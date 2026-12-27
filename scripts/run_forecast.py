@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from static_planner import compile_and_forecast
+from dagprism import compile_and_forecast
 
 
 def main() -> None:

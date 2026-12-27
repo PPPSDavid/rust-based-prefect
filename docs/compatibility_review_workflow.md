@@ -56,7 +56,7 @@ Prefer official Prefect docs and release notes. If a feature has changed recentl
 
 8. **Validate.**
    Run the relevant focused tests, then the expected validation commands from `AGENTS.md` when the change is significant:
-   - `python -m pytest python-shim/tests static-planner/tests benchmarks/tests`
+   - `python -m pytest python-shim/tests dagprism/tests benchmarks/tests`
    - `cargo test --manifest-path rust-engine/Cargo.toml`
    - `python benchmarks/perf_matrix.py run --preset lite --repetitions 1 --warmups 0 --jobs 2` for significant runtime changes.
 

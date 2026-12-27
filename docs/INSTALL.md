@@ -201,7 +201,7 @@ Run the **[Quick start demo](QUICKSTART_DEMO.md)** (sets `PYTHONPATH` and runs `
 Optionally run the test suites from the repo root:
 
 ```bash
-python -m pytest python-shim/tests static-planner/tests benchmarks/tests
+python -m pytest python-shim/tests dagprism/tests benchmarks/tests
 cargo test --manifest-path rust-engine/Cargo.toml
 ```
 
@@ -213,10 +213,17 @@ Prefer **`pip install ironflow-prefect-compat`** or **`uv pip install ironflow-p
 python -m pip install "git+https://github.com/PPPSDavid/rust-based-prefect.git@v0.3.0#subdirectory=python-shim"
 ```
 
-Replace the tag with your target release. This install **does not** compile Rust unless **`cargo`** is available during the pip build; otherwise build **`rust-engine`** separately and set **`IRONFLOW_RUST_LIB`**, or accept Python fallbacks where implemented. For the **static planner** package:
+Replace the tag with your target release. This install **does not** compile Rust unless **`cargo`** is available during the pip build; otherwise build **`rust-engine`** separately and set **`IRONFLOW_RUST_LIB`**, or accept Python fallbacks where implemented. For the optional planner, match the directory to your checkout. The v0.3.0 tag uses the original directory.
 
 ```bash
 python -m pip install "git+https://github.com/PPPSDavid/rust-based-prefect.git@v0.3.0#subdirectory=static-planner"
+```
+
+For **DagPrism** in the current source tree, run the following from the repository root with Python 3.11 or later.
+
+```bash
+python -m pip install ./dagprism
+python -c "from dagprism import analyze_flow_source"
 ```
 
 ## 7. Optional: API and UI

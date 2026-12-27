@@ -69,5 +69,5 @@ prefect_compat = [
 "prefect_compat.cli.templates" = ["*.yaml"]
 
 [tool.pytest.ini_options]
-pythonpath = ["src", "../static-planner/src"]
+pythonpath = ["src", "../dagprism/src"]
 testpaths = ["tests"]

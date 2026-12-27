@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "dagprism"
+version = "0.3.0"
+description = "Analyze Prefect and IronFlow workflows from Python source without running them."
+readme = "README.md"
+keywords = ["workflow", "prefect", "ironflow", "dag", "static-analysis"]
+requires-python = ">=3.11"
+dependencies = ["pydantic>=2,<3"]
+
+[project.urls]
+Repository = "https://github.com/PPPSDavid/rust-based-prefect"
+Documentation = "https://github.com/PPPSDavid/rust-based-prefect/blob/main/dagprism/README.md"
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+
+[tool.setuptools.package-data]
+"dagprism.contracts" = ["*.schema.json"]

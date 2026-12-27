@@ -9,13 +9,12 @@ from pathlib import Path
 
 import pytest
 from jsonschema import Draft202012Validator
-from static_planner import AnalysisLimits, analyze_flow_source
+
+from dagprism import AnalysisLimits, analyze_flow_source
 
 VALIDATOR = Draft202012Validator(
     json.loads(
-        files("static_planner")
-        .joinpath("contracts", "analysis-0.1.schema.json")
-        .read_text()
+        files("dagprism").joinpath("contracts", "analysis-0.1.schema.json").read_text()
     )
 )
 BASE = """from prefect import flow, task
@@ -180,8 +179,8 @@ def test_isolated_deterministic_script(tmp_path):
     )
     program = """import sys
 sys.path.insert(0,sys.argv[1])
-from static_planner import analyze_flow_source
-from static_planner.contracts.analysis import dumps
+from dagprism import analyze_flow_source
+from dagprism.contracts.analysis import dumps
 print(dumps(analyze_flow_source(sys.argv[2])))
 assert not {'prefect','prefect_compat','ironflow_engine'} & sys.modules.keys()
 """

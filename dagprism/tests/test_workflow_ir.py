@@ -3,8 +3,8 @@
 from dataclasses import FrozenInstanceError, replace
 
 import pytest
-from static_planner.core.analysis import analyze_graph
-from static_planner.core.model import (
+from dagprism.core.analysis import analyze_graph
+from dagprism.core.model import (
     AnalysisLimits,
     Diagnostic,
     Expansion,

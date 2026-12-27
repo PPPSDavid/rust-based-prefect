@@ -1,4 +1,4 @@
-from static_planner import compile_and_forecast, compile_flow_source
+from dagprism import compile_and_forecast, compile_flow_source
 
 
 def test_compile_submit_and_map_chain():

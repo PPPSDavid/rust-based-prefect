@@ -2,7 +2,7 @@
 
 **Status:** Implemented (Phases 0–5 landed on `main` via PRs #34 and #36)  
 **Last updated:** 2026-07-12  
-**Scope:** `rust-engine/`, `python-shim/`, `static-planner/`, `frontend/`, `benchmarks/`  
+**Scope:** `rust-engine/`, `python-shim/`, `dagprism/`, `frontend/`, `benchmarks/`
 **User-facing docs:** [How to compose flows with subflows](../how-to/subflows.md) · [Flows](../concepts/flows.md) · [Compatibility matrix](../../COMPATIBILITY.md)
 
 This document is the **historical design plan** for IronFlow subflows. Prefer the user guide and compatibility matrix for “how do I use this?”. Keep this file for design rationale and phase history. (`docs/plans/**` is **not** published to the MkDocs site.)

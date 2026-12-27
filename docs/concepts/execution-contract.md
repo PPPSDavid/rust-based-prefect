@@ -13,7 +13,7 @@ Every `@flow` run stores two modes:
 | `declared_graph_mode` | Author intent from `@flow(graph_mode=…)` — default **`auto`**. |
 | `effective_graph_mode` | Runtime policy after planner compile — **`static`** or **`dynamic`**. |
 
-Resolution (after static-planner compile):
+Resolution (after DagPrism compilation):
 
 ```text
 declared = graph_mode from decorator (default "auto")

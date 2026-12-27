@@ -1,4 +1,4 @@
-"""Static-planner forecast compilation and cache for @flow decorators."""
+"""DagPrism forecast compilation and cache for @flow decorators."""
 
 from __future__ import annotations
 
@@ -40,7 +40,7 @@ def _compile_forecast_for_flow(
 
 
 def clear_forecast_cache() -> None:
-    """Clear static-planner forecast cache (tests / long-lived processes)."""
+    """Clear DagPrism forecast cache (tests / long-lived processes)."""
     _FORECAST_BY_FLOW_FN.clear()
 
 
@@ -72,24 +72,24 @@ def _task_symbols_for_flow(flow_fn: Callable[..., Any]) -> dict[str, str]:
 def _compile_forecast_for_flow_uncached(
     flow_fn: Callable[..., Any], flow_name: str, *, source: str | None = None
 ) -> dict[str, Any]:
-    try:
-        from static_planner import compile_and_forecast
-    except Exception:
-        planner_src = Path(__file__).resolve().parents[3] / "static-planner" / "src"
-        if planner_src.exists() and str(planner_src) not in sys.path:
+    # Add the checkout before importing. Otherwise Python can cache the
+    # repository's dagprism/ directory as an empty namespace package.
+    if "dagprism" not in sys.modules:
+        planner_src = Path(__file__).resolve().parents[3] / "dagprism" / "src"
+        if planner_src.is_dir() and str(planner_src) not in sys.path:
             sys.path.append(str(planner_src))
-        try:
-            from static_planner import compile_and_forecast
-        except Exception:
-            return {
-                "manifest": {},
-                "forecast": {},
-                "warnings": [
-                    "Static planner not available; runtime fallback DAG will be used."
-                ],
-                "fallback_required": True,
-                "source": "runtime",
-            }
+    try:
+        from dagprism import compile_and_forecast
+    except Exception:
+        return {
+            "manifest": {},
+            "forecast": {},
+            "warnings": [
+                "Static planner not available; runtime fallback DAG will be used."
+            ],
+            "fallback_required": True,
+            "source": "runtime",
+        }
 
     try:
         if source is None:

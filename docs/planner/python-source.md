@@ -3,9 +3,9 @@
 From a checkout, use the standard library and the planner source directory.
 
 ```bash
-PYTHONPATH=static-planner/src python3 - <<'PY'
-from static_planner import analyze_flow_source
-from static_planner.contracts.analysis import dumps
+PYTHONPATH=dagprism/src python3 - <<'PY'
+from dagprism import analyze_flow_source
+from dagprism.contracts.analysis import dumps
 
 report = analyze_flow_source("""
 from prefect import flow, task
@@ -57,7 +57,7 @@ module can run or model arbitrary side effects, reflection or monkey patches.
   `UNRESOLVED_IMPORT`. A method named `submit` alone provides no task identity.
   Cross-file analysis, runtime observations and reconciliation are deferred.
 
-Pass `limits=AnalysisLimits(...)` from `static_planner` to override defaults.
+Pass `limits=AnalysisLimits(...)` from `dagprism` to override defaults.
 Source is capped at 1 MiB UTF-8 before parsing. After parsing and before symbol
 analysis, the tree is checked against 100,000 AST nodes and depth 100 (root at
 one). The graph budget is 10,000 nodes and 50,000 edges. Exceeding a budget

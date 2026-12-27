@@ -204,7 +204,7 @@ def check_repo(
     errors: list[str] = []
     expected_set = set(expected)
     shim = root / "python-shim" / "pyproject.toml"
-    static = root / "static-planner" / "pyproject.toml"
+    static = root / "dagprism" / "pyproject.toml"
     workspace = root / "pyproject.toml"
     ci = root / ".github" / "workflows" / "ci.yml"
     pypi = root / ".github" / "workflows" / "publish-pypi.yml"
@@ -212,7 +212,7 @@ def check_repo(
 
     shim_spec = _pyproject_requires(shim)
     for label, path in (
-        ("static-planner/pyproject.toml", static),
+        ("dagprism/pyproject.toml", static),
         ("pyproject.toml", workspace),
     ):
         other = _pyproject_requires(path)
