@@ -23,5 +23,16 @@ def analyze_flow_source(
     )
     result = analyze_graph(parsed.graph, diagnostics=parsed.diagnostics, limits=limits)
     return to_report(
-        result, Source("python", framework, filename, parsed.entrypoint or entrypoint)
+        result,
+        Source("python", framework, filename, parsed.entrypoint or entrypoint),
+        extensions={
+            node_id: {
+                "python": {
+                    "call_path": [
+                        {"line": loc.line, "column": loc.column} for loc in path
+                    ]
+                }
+            }
+            for node_id, path in parsed.call_paths
+        },
     )
