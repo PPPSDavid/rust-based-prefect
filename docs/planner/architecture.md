@@ -14,7 +14,11 @@ adapter.parse(source, entrypoint, limits)
   → JSON 0.1
 ```
 
-This path accepts [single-file Python source](python-source.md), hand-built IR and a [test JSON adapter](../../dagprism/tests/test_adapter_protocol.py).
+This path accepts [Python source, snapshots and local projects](python-source.md), hand-built IR and a [test JSON adapter](../../dagprism/tests/test_adapter_protocol.py).
+Project analysis resolves symbols through an explicit source provider before
+emitting the same IR. Module caches live for one analysis. Python import
+rules stay in the adapter. The core receives optional logical file coordinates.
+
 The existing Python compiler still returns its [legacy manifest and forecast](../concepts/dag-and-forecast.md).
 The new path does not reinterpret those forecasts as verified analysis.
 The legacy compiler is in maintenance mode until runtime parity is tested.

@@ -26,8 +26,15 @@ class Source:
                 raise ValueError("Expected nonblank source metadata")
 
 
-def _location(loc: Location | None) -> dict[str, int] | None:
-    return {"line": loc.line, "column": loc.column} if loc else None
+def location_dict(loc: Location) -> dict[str, int | str]:
+    coordinates: dict[str, int | str] = {"line": loc.line, "column": loc.column}
+    if loc.file is not None:
+        coordinates["file"] = loc.file
+    return coordinates
+
+
+def _location(loc: Location | None) -> dict[str, int | str] | None:
+    return location_dict(loc) if loc else None
 
 
 def _copy_json(value: Any) -> Any:

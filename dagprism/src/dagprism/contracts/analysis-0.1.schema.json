@@ -74,6 +74,7 @@
       "additionalProperties": false,
       "required": ["line", "column"],
       "properties": {
+        "file": {"$ref": "#/$defs/text"},
         "line": {"$ref": "#/$defs/count", "minimum": 1},
         "column": {"$ref": "#/$defs/count", "minimum": 1}
       }

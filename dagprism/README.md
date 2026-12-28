@@ -2,8 +2,8 @@
 
 **One workflow. Multiple perspectives.**
 
-Inspect a Prefect or IronFlow workflow before running it. DagPrism reads a single
-Python module as text and returns a JSON-compatible report for developers and
+Inspect a Prefect or IronFlow workflow before running it. DagPrism reads Python
+source from a string, a snapshot or a local project and returns a JSON-compatible report for developers and
 coding agents. It needs neither an orchestration server nor a Rust toolchain.
 
 ## Install from a checkout
@@ -80,12 +80,35 @@ Each second-stage call consumes the corresponding first-stage result.
 Replacing the range with a flow parameter of unknown length keeps the
 pairwise relationship and leaves the total unknown.
 
+## Follow imports without running the project
+
+```python
+from dagprism import analyze_flow_sources
+
+report = analyze_flow_sources(
+    {
+        "tasks.py": "from prefect import task\n@task\ndef clean(x): return x",
+        "helpers.py": "from tasks import clean\ndef stage(xs): return clean.map(xs)",
+        "main.py": "from prefect import flow\nfrom helpers import stage\n@flow\ndef run(): return stage([1, 2, 3])",
+    },
+    entry_file="main.py",
+)
+assert report["summary"]["planned_task_invocations"] == 3
+assert report["graph"]["definitions"][0]["location"]["file"] == "tasks.py"
+assert report["graph"]["nodes"][0]["location"]["file"] == "helpers.py"
+```
+
+For a local checkout, use
+`dagprism.analyze_flow_project("./src", entry_file="main.py")` with the
+Python import root. Local reads require POSIX directory descriptors and
+no-follow support. The snapshot API works without filesystem access.
+
 ## Scope
 
 - Use the default `framework="prefect"` or choose `framework="ironflow"` for
   `prefect_compat` imports. Select an entry point by Python function name.
 - Inspect straight-line calls, submissions, map sites and opaque subflows.
-  Follow same-file synchronous Python helpers and inspect the call path for
+  Follow synchronous Python helpers and inspect the call path for
   each task they invoke. Helpers themselves contribute no task nodes.
   Unresolved imports, dynamic control flow and unknown map sizes can leave
   gaps. Check `completeness` and `diagnostics` before using a count.

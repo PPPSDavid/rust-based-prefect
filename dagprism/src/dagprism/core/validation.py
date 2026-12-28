@@ -36,6 +36,7 @@ def _integer(value: int, minimum: int = 0) -> bool:
 
 def _location(loc: Location | None) -> None:
     if loc is not None:
+        _check(loc.file is None or _text(loc.file), "Invalid source file")
         _check(
             _integer(loc.line, 1) and _integer(loc.column, 1),
             "Invalid source coordinates",

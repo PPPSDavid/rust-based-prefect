@@ -43,8 +43,7 @@ def _ordered(items: tuple[Diagnostic, ...]) -> tuple[Diagnostic, ...]:
         sorted(
             normalized,
             key=lambda d: (
-                d.location.line if d.location else 0,
-                d.location.column if d.location else 0,
+                d.location.sort_key() if d.location else ("", 0, 0),
                 d.code,
                 d.node_id or "",
                 d.message,

@@ -54,6 +54,9 @@ name or source location. IDs are unique within their collection and local to the
 report. Never join runs or match revisions by these IDs alone. A null
 `definition_id` records an unresolved task or workflow identity. A barrier may
 be anonymous. Coordinates are one-based lines and Unicode code point columns.
+Project locations also include an optional `file` field relative to the import
+root. Single-file analysis omits it. The same convention applies to the
+Python extension `call_path`.
 
 A node's expansion describes its size **when reached**. Single means one, map
 uses one sequence, zip pairs inputs, and cross_product combines them. Adapters
