@@ -125,6 +125,7 @@
         "invocation": {"enum": ["blocking", "submitted", "declarative", "unknown"]},
         "reachability": {"enum": ["unconditional", "conditional", "unknown"]},
         "expansion": {"$ref": "#/$defs/expansion"},
+        "repetitions": {"$ref": "#/$defs/nullableCount", "default": 1},
         "location": {"$ref": "#/$defs/location"},
         "extensions": {
           "type": "object",

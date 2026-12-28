@@ -85,6 +85,7 @@ class WorkflowNode:
     reachability: Reachability
     expansion: Expansion
     location: Location | None = None
+    repetitions: int | None = 1  # Visits to this site, each with its own expansion.
 
 
 @dataclass(frozen=True, slots=True)

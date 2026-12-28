@@ -100,6 +100,8 @@ class Frames:
                 and not isinstance(
                     node,
                     (
+                        ast.If,
+                        ast.For,
                         ast.Assign,
                         ast.AnnAssign,
                         ast.Import,

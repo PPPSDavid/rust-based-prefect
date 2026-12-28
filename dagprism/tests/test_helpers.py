@@ -105,7 +105,7 @@ def test_result_and_wait_propagate():
     [
         "async def h(): return t(1)",
         "def h(): t(1); yield 1",
-        "def h():\n if True: t(1)",
+        "def h():\n while True: t(1)",
         "def h(*args): t(1)",
         "def h(x=[]): t(1)",
         "def h():\n global t\n t(1)",

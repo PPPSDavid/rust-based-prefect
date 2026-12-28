@@ -73,6 +73,10 @@ def _validate_node(node: WorkflowNode, definitions: dict[str, str]) -> None:
         )
     _check(node.invocation in get_args(Invocation), "Invalid invocation")
     _check(node.reachability in get_args(Reachability), "Invalid reachability")
+    _check(
+        node.repetitions is None or _integer(node.repetitions),
+        "Invalid repetition count",
+    )
     strategy, count = node.expansion.strategy, node.expansion.cardinality
     _check(strategy in get_args(Strategy), "Invalid expansion strategy")
     _check(count is None or _integer(count), "Invalid expansion size")
