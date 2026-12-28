@@ -7,9 +7,33 @@ runs:
       with:
         version: "0.13.9"
         enable-cache: false
+    # Only opt-in runners on trusted main pushes may populate this cache.
+    - name: Select ARM64 dependency cache
+      id: scope
+      if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+      shell: bash
+      run: |
+        set -eu
+        [[ "$GITHUB_JOB" == wheel-linux-aarch64 && "$GITHUB_WORKFLOW_REF" == "$GITHUB_REPOSITORY/.github/workflows/ci.yml@refs/heads/main" ]] || exit 0
+        [[ "$GITHUB_REPOSITORY" == PPPSDavid/rust-based-prefect && -r /etc/idlecurve-wheel.enabled ]] || exit 0
+        mode=$(cat /etc/idlecurve-wheel.enabled) || exit 0
+        [[ $mode == enabled || $mode == control ]] || exit 0
+        [[ -z "${CIBW_CONTAINER_ENGINE:-}" && "${CIBW_BUILD:-}" == 'cp311-* cp312-* cp313-* cp314-* cp315-*' ]] || exit 0
+        echo "mode=$mode" >> "$GITHUB_OUTPUT"
+    - name: Restore locked Cargo dependencies
+      if: steps.scope.outputs.mode == 'enabled'
+      id: deps
+      uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830
+      continue-on-error: true
+      with:
+        path: ${{ runner.temp }}/arm64-deps-v1
+        key: arm64-deps-v1-${{ hashFiles('rust-engine/Cargo.lock', 'rust-engine/Cargo.toml', 'rust-toolchain.toml', '.github/actions/build-arm64-wheel/action.yml') }}
     - name: Build and smoke-test native wheels
+      id: build
       shell: bash
       env:
+        CACHE_ENABLED: ${{ steps.scope.outputs.mode }}
+        CACHE_HIT: ${{ steps.deps.outputs.cache-hit }}
         BUILD_PYTHON: "3.15.2"
         CIBW_VERSION: "4.4.0"
         CIBW_ARCHS_LINUX: aarch64
@@ -34,12 +58,69 @@ runs:
           echo "::error::Unexpected wheels from an earlier build"
           exit 1
         fi
+        cache_arm=
+        cache_dir="${RUNNER_TEMP:-/tmp}/arm64-deps-v1"
+        volume=
+        image=quay.io/pypa/manylinux_2_28_aarch64@sha256:dfe4867a17a887bb249f5a293a001e063c4a2a28b063b1a3a6d72f479cada460
+        cache_init() {
+          cache_arm=fallback
+          docker image inspect "$image" >/dev/null 2>&1 || return 0
+          volume=$(docker volume create) || return 0
+          [[ $volume =~ ^[0-9a-f]{64}$ ]] || return 0
+          trap 'docker volume rm "$volume" >/dev/null 2>&1 || true' EXIT
+          if [[ "$CACHE_HIT" == true ]]; then
+            [[ -f "$cache_dir/deps.tar" && -f "$cache_dir/deps.sha256" ]] || return 0
+            (cd "$cache_dir" && sha256sum -c --quiet deps.sha256) || return 0
+            docker run --rm -i --network none --read-only --mount "type=volume,src=$volume,dst=/deps" \
+              --entrypoint /bin/sh "$image" -ec 'cd /deps && tar -xf - && test -d release/deps && test -z "$(find release -iname "*ironflow*" -print -quit)"' < "$cache_dir/deps.tar" || return 0
+            cache_arm=hit
+          else
+            cache_arm=miss
+          fi
+          export CIBW_CONTAINER_ENGINE="docker; disable_host_mount: true; create_args: --mount=type=volume,src=$volume,dst=/project/rust-engine/target"
+        }
+        if [[ "$CACHE_ENABLED" == control ]]; then
+          cache_arm=control
+        elif [[ "$CACHE_ENABLED" == enabled ]]; then
+          cache_init
+        fi
         "${builder[@]}" --platform linux --output-dir "$out" python-shim
         for target in $CIBW_BUILD; do
           ls "$out"/*-"${target%%-*}"-*-*aarch64.whl
         done
         uv run --no-project --managed-python --python "$BUILD_PYTHON" python scripts/verify_wheel.py --cibuildwheel-tested
+        # Export dependencies only after all builds, repairs and smoke tests passed.
+        cache_export() {
+          mkdir -p "$cache_dir" || return 1
+          docker run --rm --network none --read-only --mount "type=volume,src=$volume,dst=/deps,readonly" \
+            --entrypoint /bin/sh "$image" -ec 'cd /deps && tar --exclude="*ironflow*" -cf - release' > "$cache_dir/deps.tar" || return 1
+          (cd "$cache_dir" && sha256sum deps.tar > deps.sha256) || return 1
+          echo 'save=true' >> "$GITHUB_OUTPUT"
+        }
+        if [[ $cache_arm == miss && ! -e "$cache_dir" ]]; then
+          cache_export || echo "::warning::Dependency cache export skipped"
+        fi
+        if [[ -n $cache_arm ]]; then
+          echo "ARM64 dependency cache: $cache_arm" >> "$GITHUB_STEP_SUMMARY"
+          events=/var/lib/idlecurve-wheel/events
+          if [[ -w $events ]]; then
+            (
+              set -euo pipefail
+              match=$(git rev-parse HEAD:rust-engine HEAD:python-shim HEAD:scripts HEAD:.github/actions/build-arm64-wheel | sha256sum | cut -d' ' -f1)
+              tmp=$(mktemp "$events/.event.XXXXXXXX")
+              printf '{"arm":"%s","match":"%s"}\n' "$cache_arm" "$match" > "$tmp"
+              mv "$tmp" "$events/$(date +%s)-$GITHUB_RUN_ID.json"
+            ) || echo "::warning::Optional timing marker skipped"
+          fi
+        fi
         {
           echo "### ARM64 wheels tested with cibuildwheel $CIBW_VERSION (build Python $BUILD_PYTHON)"
           printf -- '- %s\n' "$out"/*.whl
         } >> "$GITHUB_STEP_SUMMARY"
+    - name: Save verified dependency cache
+      if: steps.build.outputs.save == 'true'
+      uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830
+      continue-on-error: true
+      with:
+        path: ${{ runner.temp }}/arm64-deps-v1
+        key: arm64-deps-v1-${{ hashFiles('rust-engine/Cargo.lock', 'rust-engine/Cargo.toml', 'rust-toolchain.toml', '.github/actions/build-arm64-wheel/action.yml') }}
