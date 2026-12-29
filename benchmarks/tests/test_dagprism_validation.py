@@ -147,9 +147,8 @@ def test_backlog_and_real_project_controls():
     assert repeated["total"] == 6 and len(repeated["sites"]) == 4
     assert {row[0] for row in repeated["sites"].values()} == {"step"}
     accumulation = static_plan("accumulation")
-    assert (
-        accumulation["status"] == "partial" and "LOOP_MUTATION" in accumulation["codes"]
-    )
+    assert accumulation["status"] == "complete" and accumulation["total"] == 4
+    assert accumulation["coverage"] == [[3, 1, 3]]
     cases = json.loads(BASELINE.read_text())["cases"]
     assert cases["accumulation"]["edges"] == [["page", "table", "data"]]
     assert cases["accumulation"]["coverage"] == [[3, 1, 3]]

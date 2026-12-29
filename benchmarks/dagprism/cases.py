@@ -12,7 +12,7 @@ class Case(NamedTuple):
 
 CASES = {
     "same_definition": Case("same_definition", 6),
-    "accumulation": Case("accumulation", 4, (), "LOOP_MUTATION"),
+    "accumulation": Case("accumulation", 4),
     "chain": Case("chain", 2),
     "diamond": Case("diamond", 4),
     "barrier": Case("barrier", 2),

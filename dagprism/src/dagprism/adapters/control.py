@@ -44,7 +44,7 @@ class Control:
 
     def block(self, stmts: list[ast.stmt]) -> Symbol | None:
         b = self.body
-        for stmt in stmts:
+        for index, stmt in enumerate(stmts):
             result = None
             if isinstance(stmt, ast.Return):
                 return b.expression(stmt.value) if stmt.value else UNKNOWN
@@ -56,7 +56,7 @@ class Control:
             if isinstance(stmt, ast.If):
                 result = self.branch(stmt)
             elif isinstance(stmt, ast.For):
-                result = self.loop(stmt)
+                result = self.loop(stmt, stmts[index - 1] if index else None)
             else:
                 b.statement(stmt)
             if result is not None:
@@ -160,7 +160,63 @@ class Control:
                 return value.size, UNKNOWN
         return None, UNKNOWN
 
-    def loop(self, stmt: ast.For) -> Symbol | None:
+    def accumulate(self, previous: ast.stmt | None, stmt: ast.For, count: int) -> bool:
+        """Summarize a fresh list of submissions with one representative future."""
+        b = self.body
+        deps = b.dependencies
+        if deps.ironflow or deps.loop is not None or self.repetitions != 1:
+            return False
+        match previous, stmt.target, stmt.body:
+            case (
+                ast.Assign(targets=[ast.Name(id=name)], value=ast.List(elts=[])),
+                ast.Name(id=index),
+                [
+                    ast.Expr(
+                        value=ast.Call(
+                            func=method, args=[ast.Call() as call], keywords=[]
+                        )
+                    )
+                ],
+            ) if index != name:
+                pass
+            case _:
+                return False
+        match method, call.func:
+            case (
+                ast.Attribute(value=ast.Name(id=receiver), attr="append"),
+                ast.Attribute(value=ast.Name() as task, attr="submit"),
+            ) if receiver == name and task.id not in (index, name):
+                pass
+            case _:
+                return False
+        # Exclude aliases, reads of the growing list and argument side effects.
+        args = [*call.args, *(kw.value for kw in call.keywords)]
+        if any(
+            not (
+                isinstance(a, ast.Constant) or isinstance(a, ast.Name) and a.id == index
+            )
+            for a in args
+        ):
+            return False
+        definition = b.scope.resolve(task).definition
+        if not definition or definition.kind != "task":
+            return False
+        names = b.scope.names
+        names[index] = Scalar("scalar")
+        self.repetitions = count
+        deps.loop = object()
+        future = b.expression(call)
+        deps.loop = None
+        self.repetitions = 1
+        names[index] = MERGED if count > 1 else Scalar("scalar")
+        if isinstance(future, Value) and future.producer:
+            deps.collected.add(future.producer)
+            names[name] = replace(deps.container([future], mutable=True), size=count)
+        else:
+            names[name] = MERGED
+        return True
+
+    def loop(self, stmt: ast.For, previous: ast.stmt | None) -> Symbol | None:
         b = self.body
         if (
             not isinstance(stmt.target, ast.Name)
@@ -176,6 +232,15 @@ class Control:
         count, item = self.iterable(stmt.iter, value)
         deps = b.dependencies
         if count == 0:
+            return None
+        if (
+            count is not None
+            and count <= MAX_INTEGER
+            and value.role == "range"
+            and isinstance(stmt.iter, ast.Call)
+            and all(isinstance(arg, ast.Constant) for arg in stmt.iter.args)
+            and self.accumulate(previous, stmt, count)
+        ):
             return None
         names = b.scope.names
         start = len(b.nodes)

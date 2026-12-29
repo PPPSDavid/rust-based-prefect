@@ -279,3 +279,34 @@ def test_unknown_guard_overflow_does_not_sum_exclusive_arms():
     r = analyze("if flag: t.map(range(9007199254740991))\nelse: t.map(range(1))")
     assert total(r) is None
     assert "TOTAL_OUT_OF_RANGE" not in codes(r)
+
+
+@pytest.mark.parametrize("count", [0, 1, 3, 1000000])
+def test_collect_submissions_without_unrolling(count):
+    r = analyze(
+        f"xs=[]\nfor i in range({count}): xs.append(t.submit(i))\nreturn t.submit(xs)"
+    )
+    assert r["status"] == "complete" and total(r) == count + 1
+    assert [e["binding"] for e in r["graph"]["edges"]] == (["collect"] if count else [])
+
+
+@pytest.mark.parametrize(
+    "loop",
+    [
+        "alias=xs\nfor i in range(3): alias.append(t.submit(i))",
+        "for i in range(flag): xs.append(t.submit(i))",
+        "for i in range(3): xs.append(t.submit(xs))",
+        "for i in range(3): xs.append(t.submit(i)); xs.clear()",
+        "for i in range(3): xs.append(t.submit(i))\nxs.clear()",
+        "for i in range(3): xs.append(t.submit(i))\nfor j in range(2): t.submit(xs)",
+    ],
+)
+def test_unsafe_collection_stays_partial(loop):
+    assert analyze(f"xs=[]\n{loop}\nreturn t.submit(xs)")["status"] == "partial"
+
+
+def test_collection_respects_json_integer_limit():
+    r = analyze(
+        "xs=[]\nfor i in range(2_000_000_000_000_000_000): xs.append(t.submit(i))\nreturn t.submit(xs)"
+    )
+    assert r["status"] == "partial" and "REPETITIONS_OUT_OF_RANGE" in codes(r)

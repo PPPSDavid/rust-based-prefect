@@ -82,9 +82,9 @@ also fails the check.
 
 ## Recorded results on Prefect 3.9.9
 
-The 15 controlled executions produced 50 completed task runs. All ten complete
-predictions matched on definitions, cardinality and dependencies (10/10
-each). The false-complete rate was **0/10**. Five partial predictions
+The 15 controlled executions produced 50 completed task runs. All eleven complete
+predictions matched on definitions, cardinality and dependencies (11/11
+each). The false-complete rate was **0/11**. Four partial predictions
 met their diagnostic expectations and were excluded from those denominators.
 These figures apply only to the controlled probes. They do not estimate
 accuracy on arbitrary projects.
@@ -105,14 +105,14 @@ accuracy on arbitrary projects.
 | `false_arm` | partial | unknown | 1 | Same source, other branch |
 | `runtime_input` | partial | unknown | 4 | Runtime list supplies the missing length |
 | `carried` | partial | 4 | 4 | Correct count, unresolved dependency across iterations |
-| `accumulation` | partial | unknown | 4 | Three page futures feed one table task through a list |
+| `accumulation` | complete | 4 | 4 | Three page futures feed one table task through a list |
 
 The accumulation probe reduces a pattern from `run_api_sourced_etl.py`
 to local operations and uses submissions so Prefect records explicit inputs.
-The analyzer identifies both sites but misses the page-to-table edge.
-Prefect records three distinct upstream runs for that edge. Tracking
-straight-line list accumulation with escape checks is a concrete next
-coverage target. The carried probe also demonstrates why a known total
+The analyzer now connects the repeated page site to the table site with a
+single `collect` edge. Prefect records three distinct upstream runs for that
+edge. The original ETL uses a more complex loop and remains partial.
+The carried probe also demonstrates why a known total
 alone cannot certify dependency accuracy.
 
 ## Interpreting and refreshing the baseline
