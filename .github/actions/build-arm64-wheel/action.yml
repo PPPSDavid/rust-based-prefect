@@ -90,11 +90,16 @@ runs:
               --entrypoint /bin/sh "$image" -ec '
                 cd /deps
                 tar --no-same-owner --ignore-case --exclude="*ironflow*" -xf /archive.tar release || exit 31
-                test -d release/deps || exit 32
+                test -d release || exit 32
                 found=$(find release -iname "*ironflow*" -print -quit) || exit 33
                 test -z "$found" || exit 34
-                lib=$(find release/deps -type f -name "*.rlib" -print -quit) || exit 35
-                test -n "$lib" || exit 36
+                # Cargo can put libraries in deps/ or in a per-crate build directory.
+                for lib in release/deps/*.rlib release/build/*/*/out/*.rlib; do
+                  if test -s "$lib" && test -f "$lib" && ! test -L "$lib"; then
+                    exit 0
+                  fi
+                done
+                exit 36
               ' || { echo "::warning::Dependency restore failed (stage $?), clean build"; return 0; }
             cache_arm=hit
           else
