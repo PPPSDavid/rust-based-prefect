@@ -116,7 +116,7 @@ def test_errors(source, code):
         ("clean(); clean = other", "UNBOUND_LOCAL_SYMBOL"),
         ("alias=clean; alias=other; alias.submit()", "UNRESOLVED_CALL"),
         ("executor.submit(clean)", "UNRESOLVED_CALL"),
-        ("if flag: clean()", "UNSUPPORTED_CONTROL_FLOW"),
+        ("while flag: clean()", "UNSUPPORTED_CONTROL_FLOW"),
         ("from jobs import work as w; w.submit()", "UNRESOLVED_IMPORT"),
         ("import jobs as j; j.work()", "UNRESOLVED_IMPORT"),
         ("helper()", "UNRESOLVED_CALL"),

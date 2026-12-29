@@ -69,6 +69,8 @@ def _graph(graph: WorkflowGraph, extensions: dict[str, Any]) -> dict[str, Any]:
             },
             "location": _location(n.location),
         }
+        if n.repetitions != 1:
+            item["repetitions"] = n.repetitions
         if n.id in extensions:
             namespaces = extensions[n.id]
             if not isinstance(namespaces, dict) or not all(

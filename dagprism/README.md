@@ -103,11 +103,39 @@ For a local checkout, use
 Python import root. Local reads require POSIX directory descriptors and
 no-follow support. The snapshot API works without filesystem access.
 
+## Count repeated maps
+
+```python
+from dagprism import analyze_flow_source
+
+report = analyze_flow_source("""
+from prefect import flow, task
+
+@task
+def clean(x):
+    return x.strip()
+
+@flow
+def pipeline():
+    for batch in range(3):
+        clean.map(["a", "b"])
+""")
+node, = report["graph"]["nodes"]
+assert node["repetitions"] == 3
+assert node["expansion"]["cardinality"] == 2
+assert report["summary"]["planned_task_invocations"] == 6
+```
+
+The loop stays compact even for very large integer ranges. If a runtime
+flag guards the map, its width remains two and the total becomes unknown.
+Read `reachability` and `completeness` before using a count.
+
 ## Scope
 
 - Use the default `framework="prefect"` or choose `framework="ironflow"` for
   `prefect_compat` imports. Select an entry point by Python function name.
-- Inspect straight-line calls, submissions, map sites and opaque subflows.
+- Inspect calls, submissions, map sites, bounded loops and conditional branches.
+  Subflows stay opaque.
   Follow synchronous Python helpers and inspect the call path for
   each task they invoke. Helpers themselves contribute no task nodes.
   Unresolved imports, dynamic control flow and unknown map sizes can leave

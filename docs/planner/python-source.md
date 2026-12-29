@@ -54,19 +54,52 @@ Helpers can call other helpers. Each call has fresh local bindings and uses
 module globals. Arguments and return values carry known task identities,
 future references and sequence sizes across the call. The analyzer follows
 simple aliases, fixed positional and keyword parameters, scalar literal
-defaults and straight-line statements up to the first return. It never runs
+defaults and the bounded control flow described below. It never runs
 the helper. A plain function with a method named `submit` or `map` still
 requires evidence of a task wrapper.
 
 | Diagnostic | What the analyzer could not establish |
 | --- | --- |
-| `UNSUPPORTED_HELPER` | A straight-line synchronous body with a supported signature. Generators, branches, loops, variadic parameters and non-scalar defaults are opaque. |
+| `UNSUPPORTED_HELPER` | A supported synchronous body and signature. Generators, variadic parameters and non-scalar defaults are opaque. |
 | `UNRESOLVED_HELPER_ARGUMENTS` | A unique binding of actual arguments to parameters, including calls with unpacking. |
 | `RECURSIVE_HELPER` | The number of calls through a direct or indirect recursive path. Expansion stops at re-entry. |
 
 These gaps leave the report partial with an unknown total. Calls already
 discovered remain visible. The same expression limits apply inside a helper,
 including loss of provenance through arbitrary transformations.
+
+## Bounded control flow
+
+A boolean literal, a tracked boolean alias or a supported helper argument
+can select one `if` arm, including simple `not` guards. The adapter skips
+dead arms. For an unknown guard it visits each arm once in isolation,
+marks the possible calls `conditional` and keeps the entry total unknown.
+A later unconditional call need not be conditional itself. The graph
+does not encode guard predicates or probabilities. Do not sum alternative
+arms. Branch-local assignments and waits cannot establish a unique
+producer or a guaranteed barrier after the join.
+
+The adapter counts `for name in sequence` over known lists, tuples and
+builtin integer ranges. It analyzes the body once and multiplies nested
+trip counts without allocating a node per iteration. Empty loops emit
+no body nodes. A loop iteration variable generally has no known literal
+value, so a size computed from it can stay unknown.
+
+| Source inside a flow | What the report establishes |
+| --- | --- |
+| `if flag: clean.map(range(500))` | A conditional map of width 500, unknown total |
+| `for i in range(3): clean.map([i, i])` | One site, three visits, width two, six calls |
+| `for item in items: clean.submit(item)` | One site with unknown repetitions for an unknown input length |
+| `for i in range(3): x = clean.submit(x)` | Three calls, partial dependencies and no invented self-edge |
+| `for i in range(3): clean(i)` | Three calls, partial ordering between repeated blocking invocations |
+
+`LOOP_CARRIED_DEPENDENCY` identifies an unresolved dependency across
+iterations. `UNRESOLVED_JOIN` marks a read without a proven unique binding.
+Possible mutations can invalidate counts (`LOOP_MUTATION`). Early exits,
+`while`, `for ... else`, destructuring targets, `break` and `continue` can
+leave the graph partial. No arbitrary Python condition or iterator runs.
+The adapter separately budgets repeated sequence scans and saved branch
+state using the sum of the AST node and edge limits.
 
 ## Logical dependencies
 
@@ -204,7 +237,7 @@ module can run or model arbitrary side effects, reflection or monkey patches.
   nested calls or else branch. This is a planner convenience heuristic.
   Ambiguity produces `AMBIGUOUS_ENTRYPOINT`. No matching definition produces
   `ENTRYPOINT_NOT_FOUND`. Dynamic flow names can produce `UNRESOLVED_FLOW_NAME`.
-- The straight-line subset tracks import aliases, simple assignments, local
+- The Python adapter tracks import aliases, simple assignments, local
   shadowing, literal names, simple configured wrappers, nested arguments, direct
   calls, submissions and map sites. Subflows remain opaque. Direct async calls
   have uncertain invocation semantics. IDs are local to one report.

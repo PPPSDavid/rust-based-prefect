@@ -104,10 +104,14 @@ class Dependencies:
         # A submit never consumes the ordering guarantee of a prior wait.
         self.barriers: dict[str, Location] = {}
         self.mapped: set[str] = set()
+        self.loop: object | None = None
+        self.contexts: dict[str, object | None] = {}
         # Keep references alive so identity keys cannot be reused during this parse.
         self.escaped: dict[int, tuple[Value, str]] = {}
         self.epoch = 0
         self.visits = 0
+        self.containers = 0
+        self.oldest_escape: int | None = None
 
     def invalidate(self) -> None:
         # An unsupported write can also change an aliased container.
@@ -126,12 +130,14 @@ class Dependencies:
         sized: bool = False,
         mutable: bool = False,
     ) -> Value:
+        self.containers += 1
         return Value(
             "dict" if dictionary else "container",
             items=tuple(items),
             epoch=self.epoch,
             size=len(items) if sized else None,
             mutable=mutable or dictionary,
+            serial=self.containers,
         )
 
     def result(self, call: ast.Call, value: Value) -> Symbol:
@@ -193,6 +199,15 @@ class Dependencies:
             and target not in self.unpaired
             and source not in self.invalid_maps,
         )
+        if self.contexts[source] is not self.contexts[target]:
+            # A single producer is shared across visits. Pairwise within one
+            # map does not prove a global pairing across repeated maps.
+            if self.contexts[source] is not None:
+                relation = "unknown"
+            elif relation == "direct":
+                relation = "broadcast"
+            elif relation in ("pairwise", "collect"):
+                relation = "unknown"
         key = (source, target, kind)
         if self.bindings.setdefault(key, relation) != relation:
             # One logical relation cannot encode both pairwise and shared consumption.
@@ -265,6 +280,9 @@ class Dependencies:
                     continue
                 if value.mutable and not wait and (not mapping or shared or depth > 0):
                     self.escaped[id(value)] = (value, node.id)
+                    self.oldest_escape = min(
+                        self.oldest_escape or value.serial, value.serial
+                    )
                 key = (id(value), min(depth, 2))
                 if key not in seen:
                     seen.add(key)
@@ -303,6 +321,7 @@ class Dependencies:
     def invocation(
         self, node: WorkflowNode, arguments: list[Argument], op: str
     ) -> Symbol:
+        self.contexts[node.id] = self.loop
         mapping = op == "map"
         if mapping:
             self.mapped.add(node.id)

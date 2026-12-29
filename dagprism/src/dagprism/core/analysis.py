@@ -110,6 +110,14 @@ def _uncertainty(graph: WorkflowGraph) -> Iterator[Diagnostic]:
                 node_id=node.id,
                 location=node.location,
             )
+        if node.repetitions is None:
+            yield Diagnostic(
+                "UNKNOWN_REPETITIONS",
+                "Number of visits to this site is unknown.",
+                ("cardinality",),
+                node_id=node.id,
+                location=node.location,
+            )
         if node.expansion.cardinality is None:
             yield Diagnostic(
                 "UNKNOWN_CARDINALITY",
@@ -146,7 +154,14 @@ def _summarize(
         affected.update(DIMENSIONS)
     if "dependencies" in affected:
         affected.add("instance_binding")
-    total = sum(n.expansion.cardinality or 0 for n in graph.nodes if n.kind == "task")
+    total = 0
+    unknown = 0
+    for node in graph.nodes:
+        width = node.expansion.cardinality
+        if width is None or node.repetitions is None:
+            unknown += 1
+        elif node.kind == "task" and node.reachability == "unconditional":
+            total += width * node.repetitions
     if total > MAX_INTEGER:
         affected.add("cardinality")
         items += (
@@ -161,9 +176,7 @@ def _summarize(
         logical_nodes=len(graph.nodes),
         edge_count=len(graph.edges),
         planned_task_invocations=None if "cardinality" in affected else total,
-        unknown_cardinality_nodes=sum(
-            n.expansion.cardinality is None for n in graph.nodes
-        ),
+        unknown_cardinality_nodes=unknown,
     )
     return AnalysisResult(
         "partial" if affected else "complete",

@@ -36,7 +36,7 @@ a partial report with an unknown total. No task runs are created.
 | `source` | Language, framework, logical filename and entrypoint. Omit private paths by supplying a logical name or null. |
 | `status` | `complete` within the modeled subset, `partial` with usable facts and limitations, or `error` without a usable graph. |
 | `completeness` | Structure, identity, dependencies, instance binding and cardinality are assessed separately. Each is complete or partial on success. All are unknown on error. |
-| `summary` | Counts of resolved task definitions, logical nodes, distinct relations, planned task invocations and nodes with unknown expansion size. |
+| `summary` | Counts of resolved task definitions, logical nodes, distinct relations, planned task invocations and nodes with unknown expansion size or repetition count. |
 | `graph` | Workflow name, definitions, nodes and edges in deterministic order. |
 | `diagnostics` | Machine code, severity, message, directly affected dimensions and nullable node ID and location. Branch on codes and dimensions. Messages may change. |
 
@@ -64,6 +64,15 @@ must check their framework's length rules. Invocation mode records blocking,
 submitted, declarative or unknown behavior. Reachability records unconditional,
 conditional or unknown control flow under normal execution.
 
+The optional node field `repetitions` counts visits to the site from enclosing
+loops, assuming its guards hold. Absence means one visit and `null` means
+the number of visits is unknown. The per-visit width stays in
+`expansion.cardinality`. A single invocation with three visits still has
+width one. Three visits to a map of width two contribute six calls. Consumers
+of the experimental 0.1 format should refresh their schema and use the
+summary for the entry total. A node with either or both values unknown is
+counted once in `unknown_cardinality_nodes`.
+
 The total sums task invocations on one normal pass, excluding barriers, retries,
 cache effects, replay and failures. Conditional reachability, opaque subworkflows
 or an unknown size prevent an exact total. A conditional map of 500 retains its
@@ -71,6 +80,11 @@ known size with a null total. For unmodeled repeated evaluations the adapter mus
 supply a cardinality diagnostic. Do not multiply nested sizes without evidence.
 
 ## Edges and validation
+
+For two sites in one loop body, a binding describes how the instances
+correspond within each visit. An outside producer may broadcast to all
+visits. Unknown correspondence between different loops remains explicit.
+A repeated blocking call can have an exact count with incomplete dependencies.
 
 Data consumption and execution precedence can coexist for one pair of nodes.
 They count as two relations. Duplicate relations with identical bindings keep

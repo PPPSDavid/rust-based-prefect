@@ -13,6 +13,7 @@ from ..core.model import (
     WorkflowGraph,
     WorkflowNode,
 )
+from .control import CARRIED, MERGED, Control
 from .dependencies import Argument, Dependencies, LimitExceeded
 from .mapping import Value, range_value
 from .project import Project, bounded_tree
@@ -46,6 +47,7 @@ class Body:
         self.scope = scope
         self.limits = limits
         self.reach_unknown = False
+        self.control = Control(self)
         self.nodes: list[WorkflowNode] = []
         self.definitions: dict[str, WorkflowDefinition] = {}
         self.diagnostics: list[Diagnostic] = []
@@ -125,9 +127,14 @@ class Body:
                 definition.id,
                 definition.kind,
                 invocation,
-                "unknown" if self.reach_unknown else "unconditional",
+                "unknown"
+                if self.reach_unknown
+                else "conditional"
+                if self.control.conditional
+                else "unconditional",
                 expansion,
                 self.scope.loc(call),
+                self.control.repetitions,
             )
         )
 
@@ -145,7 +152,7 @@ class Body:
             self.warn(
                 call,
                 "UNSUPPORTED_HELPER",
-                "Expected a synchronous straight-line helper with fixed parameters and scalar defaults.",
+                "Expected a supported synchronous helper with fixed parameters and scalar defaults.",
             )
         elif (values := bind(fn, arguments)) is None:
             self.warn(
@@ -163,9 +170,18 @@ class Body:
             self.path.append(caller.loc(call))
             self.dependencies.loc = local.loc
             self.active.add(fn)
+            unknown = self.reach_unknown
+            barriers = self.dependencies.barriers.copy()
+            self.control.charge(len(barriers))
             try:
-                return self.run_body(fn)
+                result = self.run_body(fn)
+                if self.reach_unknown:
+                    # A conditional return can bypass the last producer or wait.
+                    self.dependencies.barriers = barriers
+                    return UNKNOWN
+                return result
             finally:
+                self.reach_unknown = unknown
                 self.active.remove(fn)
                 self.path.pop()
                 self.scope = caller
@@ -230,6 +246,13 @@ class Body:
 
     def resolved(self, expr: ast.expr) -> Symbol:
         symbol = self.scope.resolve(expr)
+        if symbol is CARRIED or symbol is MERGED:
+            self.dependencies.partial(
+                expr,
+                "LOOP_CARRIED_DEPENDENCY" if symbol is CARRIED else "UNRESOLVED_JOIN",
+                "Cannot prove a unique producer across control paths.",
+            )
+            return UNKNOWN
         if isinstance(symbol, Problem):
             self.diagnostics.append(
                 Diagnostic(
@@ -349,16 +372,8 @@ class Body:
             self.reach_unknown = True
 
     def run_body(self, fn: Function) -> Symbol:
-        for stmt in fn.body:
-            if isinstance(stmt, ast.Return):
-                return self.expression(stmt.value) if stmt.value else UNKNOWN
-            if isinstance(stmt, ast.Raise):
-                self.warn(
-                    stmt, "UNSUPPORTED_CONTROL_FLOW", "Explicit raise ends analysis."
-                )
-                break
-            self.statement(stmt)
-        return UNKNOWN
+        result = self.control.block(fn.body)
+        return result if result is not None else UNKNOWN
 
     def extract(self, fn: Function, name: str) -> ParseResult:
         self.run_body(fn)

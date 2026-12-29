@@ -15,6 +15,7 @@ class Value(Symbol):
     epoch: int = 0
     size: int | None = None
     mutable: bool = False
+    serial: int = 0
 
 
 def range_value(

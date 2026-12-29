@@ -23,6 +23,10 @@ the model should be able to express. They imply no adapter support.
 
 ## Prefect
 
+The [control flow tests](../../dagprism/tests/test_control_flow.py) and
+[repetition tests](../../dagprism/tests/test_repetitions.py) exercise
+P08, P10 and P11 without running a workflow.
+
 References include the [task API](https://docs.prefect.io/v3/api-ref/python/prefect-tasks)
 and [task implementation](https://github.com/PrefectHQ/prefect/blob/main/src/prefect/tasks.py).
 
@@ -37,8 +41,8 @@ and [task implementation](https://github.com/PrefectHQ/prefect/blob/main/src/pre
 | P07 | Map over two items alongside an explicitly `unmapped` list | Exclude the broadcast list from length checks. If the annotation is unresolved, leave the mapping uncertain. | Extraction |
 | P08 | Map over 500 items inside `if flag` | Count 500 calls when reached. The entry total is `null` for an unknown flag. | Contract, Extraction |
 | P09 | Two sequential synchronous calls versus two independent submissions | Preserve blocking order for synchronous calls. Independent submissions give no guarantee of parallel execution. | Contract, Extraction |
-| P10 | Three loop iterations, each mapping over two items | One site, two calls per iteration, six total. An unknown trip count makes the total `null`. | Contract, Later |
-| P11 | Each iteration consumes the previous iteration's future | Mark dependency analysis partial if the loop-carried relation cannot be represented. Avoid a self-loop. | Contract, Later |
+| P10 | Three loop iterations, each mapping over two items | One site, two calls per iteration, six total. An unknown trip count makes the total `null`. | Contract, Extraction |
+| P11 | Each iteration consumes the previous iteration's future | Mark dependency analysis partial if the loop-carried relation cannot be represented. Avoid a self-loop. | Contract, Extraction |
 | P12 | Thread pool `executor.submit` or a locally shadowed decorator | Exclude proven non-task calls. Diagnose ambiguous bindings. | Extraction |
 | P13 | Call one subflow at two sites | Keep two references. The internal task count remains unknown for an unexpanded subflow. | Contract, Later |
 

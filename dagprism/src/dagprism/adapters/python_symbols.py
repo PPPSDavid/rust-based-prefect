@@ -23,11 +23,16 @@ class Symbol:
 @dataclass(frozen=True)
 class Scalar(Symbol):
     integer: int | None = None
+    boolean: bool | None = None
 
 
 def scalar(expr: ast.expr) -> Scalar | None:
     if isinstance(expr, ast.Constant):
-        return Scalar("scalar", integer=expr.value if type(expr.value) is int else None)
+        return Scalar(
+            "scalar",
+            integer=expr.value if type(expr.value) is int else None,
+            boolean=expr.value if type(expr.value) is bool else None,
+        )
     if (
         isinstance(expr, ast.UnaryOp)
         and isinstance(expr.op, (ast.USub, ast.UAdd))
