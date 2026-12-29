@@ -1,0 +1,217 @@
+[
+  {
+    "file": "01_introduction.py.txt",
+    "url": "https://github.com/PrefectHQ/examples/blob/a2dfd007d56747e732a645a738315a567b2720aa/examples/archive/01_introduction.py",
+    "sha256": "1373681cadde1913846f13f5d6189f6e7bf0c5a3fb090dac081270c8733a63f8",
+    "entrypoint": "my_first_flow",
+    "note": "The flow calls say_hello once. The graph contains one blocking task and no dependencies.",
+    "expected": {
+      "status": "complete",
+      "definitions": 1,
+      "nodes": 1,
+      "total": 1,
+      "codes": [],
+      "edges": []
+    }
+  },
+  {
+    "file": "hello_world.py.txt",
+    "url": "https://github.com/PrefectHQ/prefect/blob/fcb26ef4c0e029b7f374c0099aa056c663e56e50/examples/hello_world.py",
+    "sha256": "f8d13eead3cd0b90bbf4d1a6ef49fa94cca473bb4dbebdb79255758212da7982",
+    "entrypoint": "hello",
+    "note": "The flow only prints an interpolated greeting. No task nodes appear, and the print call and f-string trigger diagnostics.",
+    "expected": {
+      "status": "partial",
+      "definitions": 0,
+      "nodes": 0,
+      "total": null,
+      "codes": [
+        "UNRESOLVED_CALL",
+        "UNSUPPORTED_EXPRESSION"
+      ],
+      "edges": []
+    }
+  },
+  {
+    "file": "per_worker_task_concurrency.py.txt",
+    "url": "https://github.com/PrefectHQ/prefect/blob/fcb26ef4c0e029b7f374c0099aa056c663e56e50/examples/per_worker_task_concurrency.py",
+    "sha256": "c18ccc816b77d1474d368598fc06bb05c845aa4e46c49ce57a85b490ff86c529",
+    "entrypoint": "process_image",
+    "note": "download_image feeds run_ml_model, which feeds save_results. Both blocking transitions have data and precedence edges. Logging remains unresolved.",
+    "expected": {
+      "status": "partial",
+      "definitions": 3,
+      "nodes": 3,
+      "total": null,
+      "codes": [
+        "UNRESOLVED_CALL",
+        "UNRESOLVED_IMPORT",
+        "UNSUPPORTED_EXPRESSION"
+      ],
+      "edges": [
+        [
+          "n1",
+          "n2",
+          "data"
+        ],
+        [
+          "n1",
+          "n2",
+          "precedence"
+        ],
+        [
+          "n2",
+          "n3",
+          "data"
+        ],
+        [
+          "n2",
+          "n3",
+          "precedence"
+        ]
+      ]
+    }
+  },
+  {
+    "file": "simple_web_scraper.py.txt",
+    "url": "https://github.com/PrefectHQ/prefect/blob/fcb26ef4c0e029b7f374c0099aa056c663e56e50/examples/simple_web_scraper.py",
+    "sha256": "0aca3625746b0b31c88d357be085f4204d8f590c2fea5b667531d75e8dd4a8c0",
+    "entrypoint": "scrape",
+    "note": "For each URL, fetch_html feeds parse_article. Both sites are conditional and the number of URLs is unknown.",
+    "expected": {
+      "status": "partial",
+      "definitions": 2,
+      "nodes": 2,
+      "total": null,
+      "codes": [
+        "DYNAMIC_CONTROL_FLOW",
+        "LOOP_CARRIED_DEPENDENCY",
+        "LOOP_MUTATION",
+        "UNKNOWN_REPETITIONS",
+        "UNRESOLVED_CALL",
+        "UNSUPPORTED_EXPRESSION"
+      ],
+      "edges": [
+        [
+          "n1",
+          "n2",
+          "data"
+        ],
+        [
+          "n1",
+          "n2",
+          "precedence"
+        ]
+      ]
+    }
+  },
+  {
+    "file": "run_api_sourced_etl.py.txt",
+    "url": "https://github.com/PrefectHQ/prefect/blob/fcb26ef4c0e029b7f374c0099aa056c663e56e50/examples/run_api_sourced_etl.py",
+    "sha256": "06bc46884537afb9e06b78403b0382f459919e0f46cad0c2c307028044b3bf32",
+    "entrypoint": "etl",
+    "note": "fetch_page runs once per requested page. Appending its results to raw_pages hides the dependency from fetch_page to to_dataframe. Only the to_dataframe to save_csv transition is recovered.",
+    "expected": {
+      "status": "partial",
+      "definitions": 3,
+      "nodes": 3,
+      "total": null,
+      "codes": [
+        "LOOP_CARRIED_DEPENDENCY",
+        "LOOP_MUTATION",
+        "MUTATED_INPUT",
+        "UNKNOWN_REPETITIONS",
+        "UNRESOLVED_CALL",
+        "UNRESOLVED_INPUT"
+      ],
+      "edges": [
+        [
+          "n2",
+          "n3",
+          "data"
+        ],
+        [
+          "n2",
+          "n3",
+          "precedence"
+        ]
+      ]
+    }
+  },
+  {
+    "file": "local_concurrency_with_task_runner.py.txt",
+    "url": "https://github.com/PrefectHQ/examples/blob/a2dfd007d56747e732a645a738315a567b2720aa/flows/local_concurrency_with_task_runner.py",
+    "sha256": "ff3f8eb8c63a74a2da91287ea1201ecbe2681d245fabb6949119b1e2f186a77b",
+    "entrypoint": "extract",
+    "note": "list_articles supplies URLs to fetch_url.map with unknown fan-out. The graph omits the separate page-fetch map inside the list_articles task body.",
+    "expected": {
+      "status": "partial",
+      "definitions": 2,
+      "nodes": 2,
+      "total": null,
+      "codes": [
+        "LOOP_MUTATION",
+        "UNKNOWN_CARDINALITY",
+        "UNKNOWN_INSTANCE_BINDING",
+        "UNRESOLVED_CALL",
+        "UNRESOLVED_IMPORT"
+      ],
+      "edges": [
+        [
+          "n1",
+          "n2",
+          "data"
+        ],
+        [
+          "n1",
+          "n2",
+          "precedence"
+        ]
+      ]
+    }
+  },
+  {
+    "file": "ai_database_cleanup_with_approval.py.txt",
+    "url": "https://github.com/PrefectHQ/prefect/blob/fcb26ef4c0e029b7f374c0099aa056c663e56e50/examples/ai_database_cleanup_with_approval.py",
+    "sha256": "e38efcd875a7286827724dc13aab657638f992f4e6e9cd60d0001a21377b1d30",
+    "entrypoint": "database_cleanup_flow",
+    "note": "When runs qualify, the flow chooses human or AI approval. The two alternative subflows appear as opaque workflow nodes with no task definitions.",
+    "expected": {
+      "status": "partial",
+      "definitions": 0,
+      "nodes": 2,
+      "total": null,
+      "codes": [
+        "ASYNC_INVOCATION",
+        "CONDITIONAL_BARRIER",
+        "DYNAMIC_CONTROL_FLOW",
+        "OPAQUE_WORKFLOW",
+        "UNKNOWN_INVOCATION",
+        "UNRESOLVED_CALL",
+        "UNRESOLVED_JOIN",
+        "UNSUPPORTED_ASSIGNMENT",
+        "UNSUPPORTED_CONTROL_FLOW",
+        "UNSUPPORTED_EXPRESSION"
+      ],
+      "edges": []
+    }
+  },
+  {
+    "file": "atproto_dashboard_with_prefect_assets.py.txt",
+    "url": "https://github.com/PrefectHQ/prefect/blob/fcb26ef4c0e029b7f374c0099aa056c663e56e50/examples/atproto_dashboard_with_prefect_assets.py",
+    "sha256": "eca51f46e82e07ff640166c2a58a15765fd6ab54c48ebe459fadcd033776083b",
+    "entrypoint": "run_asset_pipeline",
+    "note": "Three @materialize calls pass raw data to processing and then analytics. The graph misses all three calls and both data dependencies.",
+    "expected": {
+      "status": "partial",
+      "definitions": 0,
+      "nodes": 0,
+      "total": null,
+      "codes": [
+        "UNRESOLVED_CALL",
+        "UNSUPPORTED_EXPRESSION"
+      ],
+      "edges": []
+    }
+  }
+]

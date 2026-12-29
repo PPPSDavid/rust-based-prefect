@@ -17,15 +17,17 @@ unknown count. A known count at a site does not establish that execution reaches
 - **Runtime** and **UI** cover run attribution and graph presentation separately.
 - **Later** marks deferred work, including potential adapters.
 
-The external examples come from upstream documentation and code. No external
-engine was run for this review. Airflow, Dagster and Temporal illustrate what
+See the [Prefect validation matrix](prefect-validation.md) for pinned source
+examples and separately recorded runtime probes. Airflow, Dagster and Temporal illustrate what
 the model should be able to express. They imply no adapter support.
 
 ## Prefect
 
 The [control flow tests](../../dagprism/tests/test_control_flow.py) and
 [repetition tests](../../dagprism/tests/test_repetitions.py) exercise
-P08, P10 and P11 without running a workflow.
+P08, P10 and P11 without running a workflow. The [controlled runs](../../benchmarks/dagprism/cases.py)
+cover P01, P02, P05, P07, P08, P10, P11 and C01. Partial cases check
+that the analyzer reports its limits.
 
 References include the [task API](https://docs.prefect.io/v3/api-ref/python/prefect-tasks)
 and [task implementation](https://github.com/PrefectHQ/prefect/blob/main/src/prefect/tasks.py).
