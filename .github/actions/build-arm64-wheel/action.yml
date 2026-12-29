@@ -19,6 +19,12 @@ runs:
         mode=$(cat /etc/idlecurve-wheel.enabled) || exit 0
         [[ $mode == enabled || $mode == control ]] || exit 0
         [[ -z "${CIBW_CONTAINER_ENGINE:-}" && "${CIBW_BUILD:-}" == 'cp311-* cp312-* cp313-* cp314-* cp315-*' ]] || exit 0
+        # Migrate only the known main archive for exactly these three inputs.
+        if [[ "$(git rev-parse HEAD:rust-engine/Cargo.lock)" == 0395a15f8383932f6d9df275cfb2161385926ef8 &&
+              "$(git rev-parse HEAD:rust-engine/Cargo.toml)" == 1ad0ea5b8bd2de1fb0bd574c8b776f622f8cac16 &&
+              "$(git rev-parse HEAD:rust-toolchain.toml)" == 73cb934de4706a914c15e8db2a3c037ce75699d9 ]]; then
+          echo 'legacy=arm64-deps-v1-2968347425dd184b435bc7fbca0ee44f17de58c1557bcd42532eb7fb0bcdbc20' >> "$GITHUB_OUTPUT"
+        fi
         echo "mode=$mode" >> "$GITHUB_OUTPUT"
     - name: Restore locked Cargo dependencies
       if: steps.scope.outputs.mode == 'enabled'
@@ -27,12 +33,15 @@ runs:
       continue-on-error: true
       with:
         path: ${{ runner.temp }}/arm64-deps-v1
-        key: arm64-deps-v1-${{ hashFiles('rust-engine/Cargo.lock', 'rust-engine/Cargo.toml', 'rust-toolchain.toml', '.github/actions/build-arm64-wheel/action.yml') }}
+        key: arm64-deps-v2-${{ hashFiles('rust-engine/Cargo.lock', 'rust-engine/Cargo.toml', 'rust-toolchain.toml', '.github/actions/build-arm64-wheel/action.yml') }}
+        restore-keys: ${{ steps.scope.outputs.legacy }}
     - name: Build and smoke-test native wheels
       id: build
       shell: bash
       env:
         CACHE_ENABLED: ${{ steps.scope.outputs.mode }}
+        CACHE_MATCH: ${{ steps.deps.outputs.cache-matched-key }}
+        CACHE_LEGACY: ${{ steps.scope.outputs.legacy }}
         CACHE_HIT: ${{ steps.deps.outputs.cache-hit }}
         BUILD_PYTHON: "3.15.2"
         CIBW_VERSION: "4.4.0"
@@ -64,15 +73,29 @@ runs:
         image=quay.io/pypa/manylinux_2_28_aarch64@sha256:dfe4867a17a887bb249f5a293a001e063c4a2a28b063b1a3a6d72f479cada460
         cache_init() {
           cache_arm=fallback
-          docker image inspect "$image" >/dev/null 2>&1 || return 0
-          volume=$(docker volume create) || return 0
+          docker image inspect "$image" >/dev/null 2>&1 || { echo "::warning::Dependency image unavailable"; return 0; }
+          volume=$(docker volume create) || { echo "::warning::Cache volume unavailable"; return 0; }
           [[ $volume =~ ^[0-9a-f]{64}$ ]] || return 0
           trap 'docker volume rm "$volume" >/dev/null 2>&1 || true' EXIT
-          if [[ "$CACHE_HIT" == true ]]; then
-            [[ -f "$cache_dir/deps.tar" && -f "$cache_dir/deps.sha256" ]] || return 0
-            (cd "$cache_dir" && sha256sum -c --quiet deps.sha256) || return 0
-            docker run --rm -i --network none --read-only --mount "type=volume,src=$volume,dst=/deps" \
-              --entrypoint /bin/sh "$image" -ec 'cd /deps && tar -xf - && test -d release/deps && test -z "$(find release -iname "*ironflow*" -print -quit)"' < "$cache_dir/deps.tar" || return 0
+          if [[ "$CACHE_HIT" == true || -n "$CACHE_MATCH" ]]; then
+            if [[ "$CACHE_HIT" != true && "$CACHE_MATCH" != "$CACHE_LEGACY" ]]; then
+              echo "::warning::Unexpected cache key; clean build"
+              return 0
+            fi
+            [[ -f "$cache_dir/deps.tar" && -f "$cache_dir/deps.sha256" ]] || { echo "::warning::Archive incomplete"; return 0; }
+            (cd "$cache_dir" && sha256sum -c --quiet deps.sha256) || { echo "::warning::Archive checksum failed"; return 0; }
+            # Use a seekable read-only archive. Never import project outputs.
+            docker run --rm --network none --read-only --mount "type=volume,src=$volume,dst=/deps" \
+              --mount "type=bind,src=$cache_dir/deps.tar,dst=/archive.tar,readonly" \
+              --entrypoint /bin/sh "$image" -ec '
+                cd /deps
+                tar --no-same-owner --ignore-case --exclude="*ironflow*" -xf /archive.tar release || exit 31
+                test -d release/deps || exit 32
+                found=$(find release -iname "*ironflow*" -print -quit) || exit 33
+                test -z "$found" || exit 34
+                lib=$(find release/deps -type f -name "*.rlib" -print -quit) || exit 35
+                test -n "$lib" || exit 36
+              ' || { echo "::warning::Dependency restore failed (stage $?), clean build"; return 0; }
             cache_arm=hit
           else
             cache_arm=miss
@@ -93,11 +116,11 @@ runs:
         cache_export() {
           mkdir -p "$cache_dir" || return 1
           docker run --rm --network none --read-only --mount "type=volume,src=$volume,dst=/deps,readonly" \
-            --entrypoint /bin/sh "$image" -ec 'cd /deps && tar --exclude="*ironflow*" -cf - release' > "$cache_dir/deps.tar" || return 1
+            --entrypoint /bin/sh "$image" -ec 'cd /deps && tar --ignore-case --exclude="*ironflow*" -cf - release' > "$cache_dir/deps.tar" || return 1
           (cd "$cache_dir" && sha256sum deps.tar > deps.sha256) || return 1
           echo 'save=true' >> "$GITHUB_OUTPUT"
         }
-        if [[ $cache_arm == miss && ! -e "$cache_dir" ]]; then
+        if [[ ( $cache_arm == miss && ! -e "$cache_dir" ) || ( $cache_arm == hit && "$CACHE_HIT" != true ) ]]; then
           cache_export || echo "::warning::Dependency cache export skipped"
         fi
         if [[ -n $cache_arm ]]; then
@@ -123,4 +146,4 @@ runs:
       continue-on-error: true
       with:
         path: ${{ runner.temp }}/arm64-deps-v1
-        key: arm64-deps-v1-${{ hashFiles('rust-engine/Cargo.lock', 'rust-engine/Cargo.toml', 'rust-toolchain.toml', '.github/actions/build-arm64-wheel/action.yml') }}
+        key: arm64-deps-v2-${{ hashFiles('rust-engine/Cargo.lock', 'rust-engine/Cargo.toml', 'rust-toolchain.toml', '.github/actions/build-arm64-wheel/action.yml') }}
