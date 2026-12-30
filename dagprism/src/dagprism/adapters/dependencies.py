@@ -103,6 +103,7 @@ class Dependencies:
         self.invalid_maps: set[str] = set()
         # A submit never consumes the ordering guarantee of a prior wait.
         self.barriers: dict[str, Location] = {}
+        self.collected: set[str] = set()
         self.mapped: set[str] = set()
         self.loop: object | None = None
         self.contexts: dict[str, object | None] = {}
@@ -202,7 +203,13 @@ class Dependencies:
         if self.contexts[source] is not self.contexts[target]:
             # A single producer is shared across visits. Pairwise within one
             # map does not prove a global pairing across repeated maps.
-            if self.contexts[source] is not None:
+            if (
+                source in self.collected
+                and self.contexts[target] is None
+                and target not in self.mapped
+            ):
+                relation = "collect"
+            elif self.contexts[source] is not None:
                 relation = "unknown"
             elif relation == "direct":
                 relation = "broadcast"

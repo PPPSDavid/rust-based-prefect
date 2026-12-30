@@ -95,6 +95,14 @@ value, so a size computed from it can stay unknown.
 
 `LOOP_CARRIED_DEPENDENCY` identifies an unresolved dependency across
 iterations. `UNRESOLVED_JOIN` marks a read without a proven unique binding.
+For Prefect, a fresh `pages = []` immediately followed by a constant
+`range` loop containing only `pages.append(fetch.submit(i))` can feed a
+single downstream submission through a `collect` edge. The task must be a
+resolved name and arguments must be literals or the loop index. The analyzer
+stores one representative future regardless of the number of visits. An empty
+range contributes no producer. Aliasing before the loop, reading the growing
+list and other writes fall outside this rule.
+
 Possible mutations can invalidate counts (`LOOP_MUTATION`). Early exits,
 `while`, `for ... else`, destructuring targets, `break` and `continue` can
 leave the graph partial. No arbitrary Python condition or iterator runs.
