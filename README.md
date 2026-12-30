@@ -15,6 +15,8 @@ Write flows the way you already know. IronFlow runs them **in-process** (no serv
 **Want to inspect a flow without running it?** [DagPrism](dagprism/README.md)
 analyzes Prefect and IronFlow Python source locally. It identifies task definitions
 and call sites and reports where the analysis is incomplete.
+After installing the standalone package, run `dagprism analyze pipeline.py`
+or add `--format json` for automation.
 
 ## Highlights
 

@@ -11,6 +11,9 @@ keywords = ["workflow", "prefect", "ironflow", "dag", "static-analysis"]
 requires-python = ">=3.11"
 dependencies = ["pydantic>=2,<3"]
 
+[project.scripts]
+dagprism = "dagprism.cli:main"
+
 [project.urls]
 Repository = "https://github.com/PPPSDavid/rust-based-prefect"
 Documentation = "https://github.com/PPPSDavid/rust-based-prefect/blob/main/dagprism/README.md"
