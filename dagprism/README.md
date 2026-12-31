@@ -215,3 +215,32 @@ Replace the old distribution `ironflow-static-planner` with the local
 `dagprism` project. Change imports from `static_planner` to `dagprism`.
 The legacy IronFlow functions `compile_flow_source` and `compile_and_forecast`
 remain available under the new import. The old module name has no alias.
+
+## Standalone distribution
+
+DagPrism uses the Python standard library at runtime. It ships under Apache-2.0.
+Build and test the distribution from the repository root with Python 3.11+
+and uv installed.
+
+```sh
+python dagprism/check_distribution.py
+```
+
+This builds a source archive, builds a wheel from that archive and installs it
+without dependencies in a temporary environment. It checks the packaged license
+and schema, the console and module entry points, and the legacy forecast import.
+Build tools may require network access. No artifacts are published.
+
+### Compatibility and releases
+
+Use the `analyze_flow_*` APIs for static analysis. The older `compile_flow_source`
+and `compile_and_forecast` exports still load on demand for callers such as the
+IronFlow runtime forecast adapter. They produce the legacy graph or forecast
+rather than the static analysis contract. Keep these imports until the runtime
+adapter and forecast script have migrated and installed-package parity is tested.
+
+The checkout shares the repository VERSION and version check. A package build
+does not imply a PyPI release. Before a standalone release, verify ownership
+of the distribution name, review the version, validate both archives and
+configure a dedicated release path. The IronFlow shim publisher targets
+another distribution.
