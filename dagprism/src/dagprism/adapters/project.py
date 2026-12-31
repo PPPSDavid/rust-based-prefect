@@ -173,7 +173,10 @@ class Project:
             symbol = scope.names.get(ref.member)
             if isinstance(symbol, Reference):
                 return self.resolve(replace(symbol, depth=ref.depth + 1))
-            if symbol is not None and symbol.role != "range_builtin":
+            if symbol is not None and symbol.role not in {
+                "range_builtin",
+                "print_builtin",
+            }:
                 return symbol
             if ref.allow_submodule and (scope.loc.file or "").endswith("/__init__.py"):
                 sub = replace(ref, path=ref.path + "/" + ref.member, member=None)

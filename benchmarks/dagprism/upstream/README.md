@@ -10,5 +10,5 @@ record what the source does, including dependencies the analyzer misses.
   supplied six examples. Copyright 2019- Prefect Technologies, Inc.
   [Apache License 2.0](LICENSE.txt).
 - [PrefectHQ/examples](https://github.com/PrefectHQ/examples/tree/a2dfd007d56747e732a645a738315a567b2720aa)
-  supplied `01_introduction.py.txt` and `local_concurrency_with_task_runner.py.txt`.
+  supplied `01_introduction.py.txt`, `03_tasks.py.txt` and `local_concurrency_with_task_runner.py.txt`.
   [Apache License 2.0](examples-LICENSE.txt).

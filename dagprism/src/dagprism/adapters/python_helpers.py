@@ -6,7 +6,7 @@ from collections import ChainMap
 
 from ..core.model import AnalysisLimits
 from .dependencies import Argument, LimitExceeded
-from .python_symbols import UNBOUND, UNKNOWN, Function, Scope, Symbol, scalar
+from .python_symbols import PARAMETER, UNBOUND, UNKNOWN, Function, Scope, Symbol, scalar
 
 
 def bind(fn: Function, arguments: list[Argument]) -> dict[str, Symbol] | None:
@@ -73,7 +73,7 @@ class Frames:
                 module.names[symbol.get_name()] = UNKNOWN
             if symbol.is_local():
                 scope.names[symbol.get_name()] = (
-                    UNKNOWN if symbol.is_parameter() else UNBOUND
+                    PARAMETER if symbol.is_parameter() else UNBOUND
                 )
         return scope
 
