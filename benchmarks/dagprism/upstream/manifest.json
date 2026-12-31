@@ -19,16 +19,13 @@
     "url": "https://github.com/PrefectHQ/prefect/blob/fcb26ef4c0e029b7f374c0099aa056c663e56e50/examples/hello_world.py",
     "sha256": "f8d13eead3cd0b90bbf4d1a6ef49fa94cca473bb4dbebdb79255758212da7982",
     "entrypoint": "hello",
-    "note": "The flow only prints an interpolated greeting. No task nodes appear, and the print call and f-string trigger diagnostics.",
+    "note": "The unshadowed greeting prints one flow parameter. There are no task calls.",
     "expected": {
-      "status": "partial",
+      "status": "complete",
       "definitions": 0,
       "nodes": 0,
-      "total": null,
-      "codes": [
-        "UNRESOLVED_CALL",
-        "UNSUPPORTED_EXPRESSION"
-      ],
+      "total": 0,
+      "codes": [],
       "edges": []
     }
   },
@@ -201,17 +198,67 @@
     "url": "https://github.com/PrefectHQ/prefect/blob/fcb26ef4c0e029b7f374c0099aa056c663e56e50/examples/atproto_dashboard_with_prefect_assets.py",
     "sha256": "eca51f46e82e07ff640166c2a58a15765fd6ab54c48ebe459fadcd033776083b",
     "entrypoint": "run_asset_pipeline",
-    "note": "Three @materialize calls pass raw data to processing and then analytics. The graph misses all three calls and both data dependencies.",
+    "note": "Three MaterializingTask calls have data and precedence edges. Output formatting indexes the analytics result and remains unresolved.",
     "expected": {
       "status": "partial",
-      "definitions": 0,
-      "nodes": 0,
+      "definitions": 3,
+      "nodes": 3,
       "total": null,
       "codes": [
         "UNRESOLVED_CALL",
         "UNSUPPORTED_EXPRESSION"
       ],
-      "edges": []
+      "edges": [
+        [
+          "n1",
+          "n2",
+          "data"
+        ],
+        [
+          "n1",
+          "n2",
+          "precedence"
+        ],
+        [
+          "n2",
+          "n3",
+          "data"
+        ],
+        [
+          "n2",
+          "n3",
+          "precedence"
+        ]
+      ]
+    }
+  },
+  {
+    "file": "03_tasks.py.txt",
+    "url": "https://github.com/PrefectHQ/examples/blob/a2dfd007d56747e732a645a738315a567b2720aa/examples/archive/03_tasks.py",
+    "sha256": "f63d383efc3c89f46183207dfaba210f6b4a2b9beb9450fdef10611939359863",
+    "entrypoint": "repo_info",
+    "note": "Two blocking tasks share repository data. Formatting with a subscript and a call to len exceeds the simple greeting subset.",
+    "expected": {
+      "status": "partial",
+      "definitions": 2,
+      "nodes": 2,
+      "total": null,
+      "codes": [
+        "UNRESOLVED_CALL",
+        "UNSUPPORTED_EXPRESSION"
+      ],
+      "edges": [
+        [
+          "n1",
+          "n2",
+          "data"
+        ],
+        [
+          "n1",
+          "n2",
+          "precedence"
+        ]
+      ]
     }
   }
 ]

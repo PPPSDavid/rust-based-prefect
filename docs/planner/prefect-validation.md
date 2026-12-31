@@ -42,18 +42,42 @@ Keep these files as text. Several examples access external systems.
 | Entrypoint | Status | Logical nodes | Reviewed observation |
 | --- | --- | ---: | --- |
 | `my_first_flow` | complete | 1 | One blocking task |
-| `hello` | partial | 0 | A greeting triggers expression and call diagnostics |
+| `hello` | complete | 0 | A simple greeting prints a flow parameter without calling tasks |
 | `process_image` | partial | 3 | Both task transitions survive, logging is unresolved |
 | `scrape` | partial | 2 | Guarded calls with input-dependent iteration count |
 | `etl` | partial | 3 | List accumulation obscures a fetch-to-conversion edge |
 | `extract` | partial | 2 | Unknown map width and further mapping inside a task |
 | `database_cleanup_flow` | partial | 2 | Two alternative opaque subflows |
-| `run_asset_pipeline` | partial | 0 | Three materializations and their data edges are missing |
+| `run_asset_pipeline` | partial | 3 | Three materializations have data and precedence edges. Output formatting indexes the result |
+| `repo_info` | partial | 2 | Two blocking tasks. Formatting calls `len` and indexes a result |
 
-One of eight reports is complete. This measures coverage on a small,
+Two of nine reports are complete. This measures coverage on a small,
 deliberately varied collection. The offline gate detects changes in counts,
 logical relations and diagnostic codes. A matching snapshot can still have
 known omissions. These examples were never run to establish ground truth.
+
+### What changed in coverage
+
+On the original eight snapshots, the greeting moves from partial to complete
+and the asset example recovers both data dependencies. The ninth snapshot,
+`03_tasks.py.txt`, checks that a more complicated print expression still
+produces diagnostics. These are static checks only.
+
+Prefect 3.9.9 implements
+[`MaterializingTask`](https://github.com/PrefectHQ/prefect/blob/fcb26ef4c0e029b7f374c0099aa056c663e56e50/src/prefect/tasks.py#L2234)
+as a task. DagPrism models calls to it, excluding asset lineage or cache hits.
+It accepts `from prefect.assets import materialize` and aliases, with a
+single string key or a variable assigned `Asset(key="...")` and an optional
+literal task name. A standalone unshadowed `print` of a single string, or an
+f-string interpolating only flow parameters without format specs or conversions,
+does not add a task. The model assumes ordinary parameter formatting and does
+not inspect implicit Python hooks.
+
+Run `python -m pytest dagprism/tests/test_generated_workflows.py` to enumerate
+all 62 chains of one through five calls to two identically named task definitions.
+The tests check identity, data edges, repeated serialization and local renaming.
+Another 36 signed ranges compare paired map counts against Python's `range`
+and check that replacing a bound with input data leaves the total unknown.
 
 ## Controlled execution
 

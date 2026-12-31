@@ -63,6 +63,8 @@ class Problem(Symbol):
 UNKNOWN = Symbol("unknown")
 IMPORTED = Symbol("imported")
 UNBOUND = Symbol("unbound")
+PARAMETER = Symbol("parameter")
+PRINT = Symbol("print_builtin")
 
 
 class Coordinates:
@@ -73,7 +75,7 @@ class Coordinates:
         self.lines = source.replace("\r\n", "\n").replace("\r", "\n").split("\n")
         self.columns: dict[int, dict[int, int]] = {}
 
-    def __call__(self, node: ast.expr | ast.stmt) -> Location:
+    def __call__(self, node: ast.expr | ast.stmt | ast.alias) -> Location:
         line = self.lines[node.lineno - 1]
         if line.isascii():
             return Location(node.lineno, node.col_offset + 1, self.file)
@@ -124,7 +126,10 @@ class Scope:
         self.depth = depth
         self.module = module
         self.loc = loc
-        self.names: MutableMapping[str, Symbol] = {"range": Symbol("range_builtin")}
+        self.names: MutableMapping[str, Symbol] = {
+            "range": Symbol("range_builtin"),
+            "print": PRINT,
+        }
         self.context = ""
         self.modified: set[str] = set()
         self.exports = {"task", "flow"}
@@ -152,6 +157,13 @@ class Scope:
                 name = alias.asname or alias.name
                 if stmt.level == 0 and stmt.module == self.module:
                     symbol = self.exported(alias.name)
+                elif (
+                    self.module == "prefect"
+                    and not stmt.level
+                    and stmt.module == "prefect.assets"
+                    and alias.name in {"materialize", "Asset"}
+                ):
+                    symbol = Symbol(alias.name)
             if self.project and symbol == IMPORTED:
                 symbol = self.project.reference(self, stmt, alias)
                 old = self.names.get(name)
@@ -217,6 +229,9 @@ class Scope:
                 name = display(decorator, fn.name) if not decorator.args else None
                 decorator = decorator.func
             role = self.resolve(decorator).role
+            if role == "materialize":
+                name = self.materialization_name(fn, fn.decorator_list[0])
+                role = "task"
             if role in ("flow", "task"):
                 symbol = self.definition(
                     fn, "workflow" if role == "flow" else "task", name, fn
@@ -225,8 +240,28 @@ class Scope:
                     symbol = Symbol("dynamic_flow", function=fn)
         self.names[fn.name] = symbol
 
+    def materialization_name(self, fn: Function, expr: ast.expr) -> str | None:
+        # Prefect's materialize returns a MaterializingTask. The asset key
+        # identifies data, while the decorated function identifies the task.
+        if not isinstance(expr, ast.Call) or len(expr.args) != 1:
+            return None
+        if any(kw.arg != "name" for kw in expr.keywords):
+            return None
+        key = expr.args[0]
+        if not literal(key) and self.resolve(key).role != "asset":
+            return None
+        return display(expr, fn.name)
+
     def factory(self, call: ast.Call) -> Symbol | None:
         role = self.resolve(call.func).role
+        if (
+            role == "Asset"
+            and not call.args
+            and len(call.keywords) == 1
+            and call.keywords[0].arg == "key"
+            and literal(call.keywords[0].value)
+        ):
+            return Symbol("asset")
         if role == "gate":
             return self.definition(call, "barrier", display(call, "gate"))
         if role == "deployment_ref":
@@ -268,6 +303,11 @@ class Scope:
             elif isinstance(child, (Function, ast.ClassDef)):
                 self.names[child.name] = UNKNOWN
             elif isinstance(child, ast.alias):
+                if child.name == "*":
+                    self.names.clear()
+                    if self.project:
+                        self.project.wildcards.append(self.loc(child))
+                    continue
                 self.names[child.asname or child.name.split(".")[0]] = UNKNOWN
             elif (
                 isinstance(child, (ast.MatchAs, ast.MatchStar, ast.ExceptHandler))

@@ -22,6 +22,8 @@ from .providers import SourceError, SourceProvider
 from .python_helpers import Frames, bind
 from .python_symbols import (
     IMPORTED,
+    PARAMETER,
+    PRINT,
     UNBOUND,
     UNKNOWN,
     Coordinates,
@@ -366,11 +368,38 @@ class Body:
             )
         return UNKNOWN
 
+    def simple_print(self, expr: ast.expr) -> bool:
+        """Only standalone, unshadowed greetings without calls or format specs."""
+        if not (
+            isinstance(expr, ast.Call)
+            and isinstance(expr.func, ast.Name)
+            and expr.func.id == "print"
+            and self.scope.names.get("print") is PRINT
+            and len(expr.args) == 1
+            and not expr.keywords
+        ):
+            return False
+        arg = expr.args[0]
+        if isinstance(arg, ast.Constant):
+            return isinstance(arg.value, str)
+        return isinstance(arg, ast.JoinedStr) and all(
+            isinstance(part, ast.Constant)
+            or (
+                isinstance(part, ast.FormattedValue)
+                and part.format_spec is None
+                and part.conversion == -1
+                and isinstance(part.value, ast.Name)
+                and self.scope.names.get(part.value.id) is PARAMETER
+            )
+            for part in arg.values
+        )
+
     def statement(self, stmt: ast.stmt) -> None:
         if isinstance(stmt, (ast.ImportFrom, ast.Import)):
             self.scope.bind_import(stmt)
         elif isinstance(stmt, ast.Expr):
-            self.expression(stmt.value)
+            if not self.simple_print(stmt.value):
+                self.expression(stmt.value)
         elif isinstance(stmt, (ast.Assign, ast.AnnAssign)):
             if stmt.value is None:
                 if isinstance(stmt, ast.AnnAssign) and not isinstance(
