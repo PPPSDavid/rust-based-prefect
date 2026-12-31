@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=68", "wheel"]
+requires = ["setuptools>=77.0.3", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -9,7 +9,9 @@ description = "Analyze Prefect and IronFlow workflows from Python source without
 readme = "README.md"
 keywords = ["workflow", "prefect", "ironflow", "dag", "static-analysis"]
 requires-python = ">=3.11"
-dependencies = ["pydantic>=2,<3"]
+dependencies = []
+license = "Apache-2.0"
+license-files = ["LICENSE"]
 
 [project.scripts]
 dagprism = "dagprism.cli:main"
