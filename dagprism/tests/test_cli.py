@@ -145,3 +145,43 @@ def test_closed_stdin_returns_input_error(monkeypatch):
     monkeypatch.setattr(sys, "stdin", None)
     with pytest.raises(OSError):
         _read("-", 100)
+
+
+def test_query_matches_sdk_and_retains_strict_exit(tmp_path):
+    from dagprism import project_report
+
+    source = FLOW.replace("pipeline()", "pipeline(xs)").replace(
+        "clean.submit(1)", "clean.map(xs)"
+    )
+    report = analyze_flow_source(source)
+    for view in ("summary", "graph", "dependencies", "diagnostics"):
+        node = "n2" if view == "dependencies" else None
+        args = ("--node", node, *JSON) if node else ()
+        proc = run(
+            tmp_path, "-", "--strict", "--view", view, *args, source=source.encode()
+        )
+        assert proc.returncode == 1 and not proc.stderr
+        expected = project_report(report, view, node=node)
+        assert proc.stdout == (dumps(expected) + "\n").encode()
+
+
+def test_query_errors_and_invalid_selectors(tmp_path):
+    failure = run(tmp_path, "-", "--view", "summary", source=b"def (")
+    assert failure.returncode == 2 and json.loads(failure.stdout)["status"] == "error"
+    for args in [
+        ("--node", "n1"),
+        ("--view", "graph", "--node", "n1"),
+        ("--view", "dependencies"),
+        ("--view", "dependencies", "--node", "n999"),
+        ("--view", "summary", "--format", "text"),
+    ]:
+        proc = run(tmp_path, "-", *args, source=FLOW.encode())
+        assert proc.returncode == 2 and not proc.stdout and b"usage:" in proc.stderr
+
+
+@pytest.mark.skipif(os.name != "posix", reason="POSIX surrogateescape arguments")
+def test_invalid_node_encoding_is_a_usage_error(tmp_path):
+    proc = run(
+        tmp_path, "-", "--view", "dependencies", "--node", "\udcff", source=b"def ("
+    )
+    assert proc.returncode == 2 and not proc.stdout and b"usage:" in proc.stderr
