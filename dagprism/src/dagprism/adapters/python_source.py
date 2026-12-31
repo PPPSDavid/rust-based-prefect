@@ -34,6 +34,26 @@ from .python_symbols import (
 )
 
 
+def _generator(fn: Function) -> bool:
+    """Inspect only this function's scope, including nested defaults."""
+    stack: list[ast.AST] = list(fn.body)
+    while stack:
+        node = stack.pop()
+        if isinstance(node, (ast.Yield, ast.YieldFrom)):
+            return True
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)):
+            stack.append(node.args)
+            if not isinstance(node, ast.Lambda):
+                stack.extend(node.decorator_list)
+                if node.returns is not None:
+                    stack.append(node.returns)
+        elif isinstance(node, ast.ClassDef):
+            stack.extend([*node.bases, *node.keywords, *node.decorator_list])
+        else:
+            stack.extend(ast.iter_child_nodes(node))
+    return False
+
+
 def error(code: str, message: str) -> ParseResult:
     return ParseResult(None, (Diagnostic(code, message, DIMENSIONS, "error"),))
 
@@ -41,6 +61,7 @@ def error(code: str, message: str) -> ParseResult:
 class Body:
     def __init__(self, scope: Scope, limits: AnalysisLimits, frames: Frames):
         self.frames = frames
+        self.generators: dict[Function, bool] = {}
         self.active: set[Function] = set()
         self.path: list[Location] = []
         self.paths: list[tuple[str, tuple[Location, ...]]] = []
@@ -59,6 +80,32 @@ class Body:
         self.diagnostics.append(
             Diagnostic(code, message, ("structure",), location=self.scope.loc(site))
         )
+
+    def direct_invocation(self, call: ast.Call, fn: Function | None) -> Invocation:
+        if fn is not None and not self.dependencies.ironflow:
+            if fn not in self.generators:
+                self.generators[fn] = _generator(fn)
+            if self.generators[fn]:
+                self.diagnostics.append(
+                    Diagnostic(
+                        "GENERATOR_INVOCATION",
+                        "Calling a generator does not establish consumption or completion.",
+                        ("cardinality", "dependencies"),
+                        location=self.scope.loc(call),
+                    )
+                )
+                return "unknown"
+        if isinstance(fn, ast.AsyncFunctionDef):
+            self.diagnostics.append(
+                Diagnostic(
+                    "ASYNC_INVOCATION",
+                    "Completion of an async call is not established.",
+                    ("cardinality",),
+                    location=self.scope.loc(call),
+                )
+            )
+            return "unknown"
+        return "blocking"
 
     def emit(
         self, call: ast.Call, target: Symbol, operation: str, arguments: list[Argument]
@@ -99,20 +146,7 @@ class Body:
         self.definitions[definition.id] = definition
         invocation: Invocation = "submitted"
         if operation == "direct":
-            invocation = (
-                "unknown"
-                if isinstance(target.function, ast.AsyncFunctionDef)
-                else "blocking"
-            )
-        if invocation == "unknown":
-            self.diagnostics.append(
-                Diagnostic(
-                    "ASYNC_INVOCATION",
-                    "Completion of an async call is not established.",
-                    ("cardinality",),
-                    location=self.scope.loc(call),
-                )
-            )
+            invocation = self.direct_invocation(call, target.function)
         expansion = (
             self.dependencies.map_expansion(
                 arguments, self.scope.loc(call), f"n{len(self.nodes) + 1}"

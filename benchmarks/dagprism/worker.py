@@ -37,7 +37,7 @@ def main() -> None:
     with harness(server_startup_timeout=150):
         from benchmarks.dagprism import flows
 
-        tasks = (flows.step, flows.other, flows.combine)
+        tasks = (flows.step, flows.other, flows.combine, flows.records)
         keys = {task.task_key: task.fn.__name__ for task in tasks}
         if len(keys) != len(tasks):
             raise ValueError("Ambiguous Prefect task keys")

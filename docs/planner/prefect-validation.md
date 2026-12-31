@@ -82,9 +82,9 @@ also fails the check.
 
 ## Recorded results on Prefect 3.9.9
 
-The 15 controlled executions produced 50 completed task runs. All eleven complete
+The 16 controlled executions produced 50 completed task runs. All eleven complete
 predictions matched on definitions, cardinality and dependencies (11/11
-each). The false-complete rate was **0/11**. Four partial predictions
+each). The false-complete rate was **0/11**. Five partial predictions
 met their diagnostic expectations and were excluded from those denominators.
 These figures apply only to the controlled probes. They do not estimate
 accuracy on arbitrary projects.
@@ -106,6 +106,7 @@ accuracy on arbitrary projects.
 | `runtime_input` | partial | unknown | 4 | Runtime list supplies the missing length |
 | `carried` | partial | 4 | 4 | Correct count, unresolved dependency across iterations |
 | `accumulation` | complete | 4 | 4 | Three page futures feed one table task through a list |
+| `unconsumed` | partial | unknown | 0 | Creating a generator does not consume it |
 
 The accumulation probe reduces a pattern from `run_api_sourced_etl.py`
 to local operations and uses submissions so Prefect records explicit inputs.
