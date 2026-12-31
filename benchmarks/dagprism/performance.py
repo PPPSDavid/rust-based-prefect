@@ -48,7 +48,7 @@ def workloads() -> Iterator[Workload]:
         yield Workload(f"linear-{n}", {"main.py": chain}, n, n - 1, n)
         wide = PREFIX + "    step.submit(0)\n" * n
         yield Workload(f"wide-{n}", {"main.py": wide}, n, 0, n)
-    for n in (1000, 10000, 1000000):
+    for n in (1_000, 100_000, 1_000_000):
         source = PREFIX + f"    step.map(range({n}))\n"
         yield Workload(f"map-{n}", {"main.py": source}, 1, 0, n)
     for n in (1, 10, 100):

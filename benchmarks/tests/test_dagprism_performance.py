@@ -10,7 +10,7 @@ from benchmarks.dagprism import context, performance
 def test_scale_shapes():
     cases = {c.name: c for c in performance.workloads()}
     assert len(cases) == 12
-    for name in ("linear-10", "wide-10", "modules-10", "map-1000000"):
+    for name in ("linear-10", "wide-10", "modules-10", "map-100000", "map-1000000"):
         case = cases[name]
         report = case.analyze()
         assert report["status"] == "complete"

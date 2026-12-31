@@ -36,7 +36,7 @@ differences never fail it.
 
 Each scale case checks logical nodes, edges and planned task invocations.
 Linear chains and independent submissions have 10, 100 and 1,000 call sites.
-A single map has 1,000, 10,000 or 1,000,000 planned invocations. Project
+A single map has 1,000, 100,000 or 1,000,000 planned invocations. Project
 snapshots have 1, 10 or 100 modules including the entry file, with one
 submission per module and a flat import structure.
 
