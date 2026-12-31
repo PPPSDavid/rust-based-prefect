@@ -20,7 +20,70 @@ With an active environment, `python -m pip install ./dagprism` also works.
 DagPrism is available from this checkout. There is no PyPI release under this
 name yet.
 
-## Inspect two calls to one task
+## Analyze a file from the terminal
+
+Activate the environment (`source .venv/bin/activate` on POSIX) or invoke its
+`dagprism` executable directly. Save this as `pipeline.py` in a working directory.
+
+```python
+from prefect import flow, task
+
+@task
+def clean(value):
+    return value.strip()
+
+@flow
+def pipeline():
+    first = clean.submit(" hello ")
+    return clean.submit(first)
+```
+
+Run `dagprism analyze pipeline.py` to inspect the graph without installing Prefect.
+
+```text
+pipeline  [prefect]  complete
+Task definitions: 1 | nodes: 2 | edges: 1 | planned task invocations: 2
+  n1 clean  submitted  pipeline.py:9:13
+  n2 clean  submitted  pipeline.py:10:12
+  n1 -> n2  data (direct)
+```
+
+The node IDs distinguish the two calls. Locations use one-based lines and
+columns. A map shows its width in brackets. Repeated sites show their visit
+count. A question mark means the analyzer cannot prove a count.
+
+```bash
+dagprism analyze pipeline.py --entrypoint pipeline --format json > plan.json
+dagprism analyze - --strict --format json < pipeline.py
+dagprism analyze flows/main.py --project-root ./src
+dagprism analyze my_ironflow.py --framework ironflow
+```
+
+- The default adapter is Prefect. Use the Python function name for
+  `--entrypoint` when a module contains multiple flows.
+- File and stdin modes analyze one UTF-8 module (without BOM, up to 1 MiB). A file
+  contributes only its basename to the report. Stdin uses a null filename.
+- Only `--project-root` follows local imports. The example reads
+  `./src/flows/main.py` within the supplied import root. Use a canonical
+  root-relative path with forward slashes. This requires POSIX directory
+  descriptors and no-follow support. Stdin cannot be combined with a root.
+- The installed command and `python -P -m dagprism` use the same CLI.
+  Use a trusted environment. The analyzer never imports the target flow.
+
+### Automation
+
+Use `--format json` for one UTF-8 report on stdout, matching the Python
+API's 0.1 contract. Check `status`, `completeness` and `diagnostics` before
+using counts. A null total is unknown. A zero total is known.
+
+| Result | Default exit | With `--strict` |
+| --- | ---: | ---: |
+| Complete | 0 | 0 |
+| Partial, with usable facts | 0 | 1 |
+| Analysis or input error, with report | 2 | 2 |
+| Invalid command arguments, usage on stderr and no report | 2 | 2 |
+
+## Inspect two calls to one task in Python
 
 Run this example with the environment's Python interpreter. Prefect does not
 need to be installed. The analyzed module is never imported or executed.
