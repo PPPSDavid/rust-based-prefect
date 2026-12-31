@@ -249,6 +249,10 @@ module can run or model arbitrary side effects, reflection or monkey patches.
   shadowing, literal names, simple configured wrappers, nested arguments, direct
   calls, submissions and map sites. Subflows remain opaque. Direct async calls
   have uncertain invocation semantics. IDs are local to one report.
+  Prefect generator tasks and subflows called directly produce
+  `GENERATOR_INVOCATION`. The call site alone cannot establish when or
+  whether the generator runs. No completion barrier is inferred.
+  This includes async generators and `yield from`.
 - Unknown helpers, decorators, control flow, complex assignments and calls to
   unresolved imports can hide sites. Unsupported constructs can prevent discovery
   or give a partial graph. An unresolved imported callable triggers

@@ -11,6 +11,7 @@ class Case(NamedTuple):
 
 
 CASES = {
+    "unconsumed": Case("unconsumed", 0, (), "GENERATOR_INVOCATION"),
     "same_definition": Case("same_definition", 6),
     "accumulation": Case("accumulation", 4),
     "chain": Case("chain", 2),

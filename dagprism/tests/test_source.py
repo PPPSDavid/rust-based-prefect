@@ -304,3 +304,51 @@ def test_dynamic_display_name_does_not_select_wrong_flow(opts):
 def test_single_wait_for_is_not_resolved():
     r = check(BASE.replace("run()", "run(future)") + " clean.submit(wait_for=[future])")
     assert r["completeness"]["dependencies"] == "partial"
+
+
+@pytest.mark.parametrize("body", ["yield 1", "yield from [1]", "if False: yield 1"])
+@pytest.mark.parametrize("kind", ["task", "flow"])
+def test_generator_call_does_not_claim_blocking_or_count(body, kind):
+    report = check(
+        f"""from prefect import flow, task
+@{kind}
+def stream():
+    {body}
+@task
+def finish(): pass
+@flow
+def run():
+    stream()
+    finish.submit()
+""",
+        entrypoint="run",
+    )
+    assert report["status"] == "partial"
+    assert "GENERATOR_INVOCATION" in codes(report)
+    assert report["graph"]["nodes"][0]["invocation"] == "unknown"
+    assert not report["graph"]["edges"]
+    assert report["summary"]["planned_task_invocations"] is None
+
+
+def test_async_generator_and_nested_scope():
+    asynchronous = check(
+        BASE.replace("def clean(x=1): return x", "async def clean(): yield 1")
+        + " clean()"
+    )
+    assert "GENERATOR_INVOCATION" in codes(asynchronous)
+    for nested in [
+        "def inner(): yield 1",
+        "f = lambda: (yield 1)",
+        "return (i for i in range(2))",
+    ]:
+        normal = check(BASE.replace(" return x", "\n    " + nested) + " clean()")
+        assert normal["status"] == "complete"
+        assert normal["graph"]["nodes"][0]["invocation"] == "blocking"
+
+
+@pytest.mark.skipif(sys.version_info >= (3, 14), reason="Deferred annotations")
+def test_yield_in_nested_return_annotation_belongs_to_outer_function():
+    report = check(
+        BASE.replace(" return x", "\n    def inner() -> (yield 1): pass") + " clean()"
+    )
+    assert "GENERATOR_INVOCATION" in codes(report)

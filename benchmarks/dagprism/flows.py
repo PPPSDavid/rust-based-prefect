@@ -113,3 +113,14 @@ def accumulation():
     for page in range(3):
         pages.append(step.submit(page, site="page"))
     return other.submit(pages, site="table")
+
+
+@task(task_run_name="{site}")
+def records(site):
+    yield 1
+
+
+@flow
+def unconsumed():
+    records(site="lazy")
+    return 42
