@@ -8,12 +8,13 @@ from pathlib import Path
 from typing import Any
 
 from .contracts.analysis import Source, dumps, to_report
+from .contracts.views import VIEWS, project_report, validate_selector
 from .core.analysis import analyze_graph
 from .core.model import DIMENSIONS, AnalysisLimits, Diagnostic
 from .source import analyze_flow_project, analyze_flow_source
 
 
-def _arguments() -> argparse.Namespace:
+def _arguments() -> tuple[argparse.Namespace, argparse.ArgumentParser]:
     parser = argparse.ArgumentParser(
         prog="dagprism", description="Inspect workflows without running them."
     )
@@ -36,8 +37,13 @@ def _arguments() -> argparse.Namespace:
     analyze.add_argument(
         "--format",
         choices=("text", "json"),
-        default="text",
-        help="Output format (default: text).",
+        help="Output format (default: text for full reports, JSON for views).",
+    )
+    analyze.add_argument(
+        "--view", choices=VIEWS, help="Select a JSON view of the analysis."
+    )
+    analyze.add_argument(
+        "--node", help="Site ID for direct incoming and outgoing dependencies."
     )
     analyze.add_argument(
         "--strict",
@@ -47,10 +53,16 @@ def _arguments() -> argparse.Namespace:
     args = parser.parse_args()
     if args.project_root is not None and args.file == "-":
         analyze.error("--project-root requires a relative file, not stdin")
-    for value in (args.file, args.entrypoint, args.project_root):
+    for value in (args.file, args.entrypoint, args.project_root, args.node):
         if value is not None and (not value.strip() or not _valid_utf8(value)):
             analyze.error("expected nonblank UTF-8 arguments")
-    return args
+    if args.view and args.format == "text":
+        analyze.error("--view requires JSON output. Omit --format text.")
+    try:
+        validate_selector(args.view, args.node)
+    except ValueError as exc:
+        analyze.error(str(exc))
+    return args, analyze
 
 
 def _valid_utf8(value: str) -> bool:
@@ -176,9 +188,16 @@ def _text(report: dict[str, Any]) -> str:
 
 
 def main() -> int:
-    args = _arguments()
+    args, parser = _arguments()
     report = _report(args)
-    output = dumps(report) if args.format == "json" else _text(report)
+    if args.view:
+        try:
+            projection = project_report(report, args.view, node=args.node)
+        except ValueError as exc:
+            parser.error(str(exc))
+        output = dumps(projection)
+    else:
+        output = dumps(report) if args.format == "json" else _text(report)
     sys.stdout.buffer.write((output + "\n").encode(errors="backslashreplace"))
     if report["status"] == "error":
         return 2
